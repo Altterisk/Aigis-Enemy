@@ -7,7 +7,7 @@ import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom"
 import { tagName, useUnitDetail, useUnitInfluenceLabels, useLocalisation, useTexts, usePrinceTitles, useWarGodBlessings, usePossessionBuffs, useUnits, useMissiles, useAbilityConfigs, useUnitSpeech, unitImageUrl, unitAnimUrl, affectionStat, useExprNames } from "../data";
 import { UnitImage, UnitIconLink, missileText, fillLabel, HumanText, fmtFrames, ColorCodedText, routerLink, plainConditionText } from "../components";
 import { humanize, recipientPhrase } from "../humanize";
-import { Breadcrumbs, Lightbox, Panel, StatRows, TabPanel, UrlTabs, tabParam } from "@altterisk/game-hub";
+import { Breadcrumbs, InfoBox, Lightbox, MetaChip, MetaChips, PageHeader, Panel, StatRows, TabPanel, UrlTabs, tabParam } from "@altterisk/game-hub";
 import type { RenderLink } from "@altterisk/game-hub";
 import { searchParamsAdapter } from "@altterisk/game-hub/filters";
 import { influenceSelectionRule } from "../influenceLabels";
@@ -2421,6 +2421,17 @@ function PrinceBar({ unitId, data }: { unitId: number; data: PrinceData }) {
   );
 }
 
+// rarity colours (game data), keyed by rarity_id; Iron and unknown ids use 0
+const RARITY_COLOR: Record<number, string> = {
+  0: "#9fb0c9", // Iron
+  1: "#c98a4b", // Bronze
+  2: "#b9c2cc", // Silver
+  3: "#e0b341", // Gold
+  4: "#7fd8e8", // Platinum
+  5: "#6f6fa8", // Black
+  7: "#5aa9e6", // Sapphire
+};
+
 // breadcrumb links: the Units crumb goes back to the previous list view
 const crumbLink: RenderLink = ({ href, className, children }) =>
   href === "/units"
@@ -2570,24 +2581,42 @@ export default function UnitDetail() {
         items={[unit.prince ? { label: L("Prince", "王子"), href: "/prince" } : { label: L("Units", "ユニット"), href: "/units" }, { label: displayName }]}
       />
 
-      <aside className="unit-infobox">
-        <div className={`unit-infobox-banner rarity-${unit.rarity_id}`}>{displayName}</div>
-        <button
-          className="unit-art-zoom"
-          onClick={() => setGalleryAt(gallerySections
-            .slice(0, Math.max(0, artTiers.indexOf(tier)))
-            .reduce((n, s) => n + s.items.length, 0))}
-          title={L("View full art", "イラストを拡大")}
-        >
-          <UnitImage kind="art" id={unit.id} tier={tier} fallbackKind="icon" className="unit-art-img" alt={displayName} />
-        </button>
-        <Lightbox
-          items={galleryItems}
-          index={galleryAt}
-          onIndex={setGalleryAt}
-          onClose={() => setGalleryAt(null)}
-        />
-        {artTiers.length > 1 && (
+      <PageHeader
+        art={<UnitImage kind="icon" id={unit.id} tier={tier} alt="" />}
+        title={displayName}
+        id={`#${unit.id}`}
+        subtitle={altName(unit.name_en, unit.name) ? unit.name : undefined}
+        badges={unit.npc ? <span className="hub-badge">{L("NPC/test", "NPC・テスト")}</span> : undefined}
+        meta={(
+          <MetaChips>
+            <MetaChip label={L("Rarity", "レア度")} value={rarityName(unit.rarity)} renderLink={routerLink}
+              href={`/units?rarity=${encodeURIComponent(unit.rarity.replace(/ Hero$/, ""))}`} />
+            {baseClass && (
+              <MetaChip label={L("Class", "クラス")} value={loc?.classes[baseClass] || baseClass} renderLink={routerLink}
+                href={`/units?class=${encodeURIComponent(baseClass)}`} />
+            )}
+            {(unit.implementation_date || unit.release_year) && (
+              <MetaChip label={L("Released", "実装日")} value={unit.implementation_date || unit.release_year} />
+            )}
+          </MetaChips>
+        )}
+      />
+
+      <InfoBox
+        className="unit-infobox"
+        accent={RARITY_COLOR[unit.rarity_id] ?? RARITY_COLOR[0]}
+        art={(
+          <button
+            className="unit-art-zoom"
+            onClick={() => setGalleryAt(gallerySections
+              .slice(0, Math.max(0, artTiers.indexOf(tier)))
+              .reduce((n, s) => n + s.items.length, 0))}
+            title={L("View full art", "イラストを拡大")}
+          >
+            <UnitImage kind="art" id={unit.id} tier={tier} fallbackKind="icon" className="unit-art-img" alt={displayName} />
+          </button>
+        )}
+        variants={artTiers.length > 1 ? (
           <div className="unit-tier-tabs">
             {artTiers.map((t) => (
               <button
@@ -2599,32 +2628,31 @@ export default function UnitDetail() {
               </button>
             ))}
           </div>
-        )}
-        <dl className="unit-infobox-rows">
-          <div><dt>ID</dt><dd>#{unit.id}</dd></div>
-          <div>
-            <dt>{L("Rarity", "レア度")}</dt>
-            <dd><Link to={`/units?rarity=${encodeURIComponent(unit.rarity.replace(/ Hero$/, ""))}`}>{rarityName(unit.rarity)}</Link></dd>
-          </div>
-          {unit.gender && (
-            <div>
-              <dt>{L("Gender", "性別")}</dt>
-              <dd><Link to={`/units?gender=${encodeURIComponent(String(unit.gender))}`}>{tagName(loc, String(unit.gender))}</Link></dd>
-            </div>
-          )}
-          {unit.position && (
-            <div>
-              <dt>{L("Position", "配置")}</dt>
-              <dd><Link to={`/units?position=${unit.position}`}>{positionLabels(L)[unit.position]}</Link></dd>
-            </div>
-          )}
-          {(unit.implementation_date || unit.release_year) && (
-            <div><dt>{L("Released", "実装日")}</dt><dd>{unit.implementation_date || unit.release_year}</dd></div>
-          )}
-          {unit.artist && (
-            <div><dt>{L("Artist", "イラスト")}</dt><dd><Link to={`/artists?artist=${encodeURIComponent(unit.artist)}`}>{unit.artist}</Link></dd></div>
-          )}
-        </dl>
+        ) : undefined}
+        rows={[
+          { label: "ID", value: `#${unit.id}` },
+          {
+            label: L("Rarity", "レア度"),
+            value: <Link to={`/units?rarity=${encodeURIComponent(unit.rarity.replace(/ Hero$/, ""))}`}>{rarityName(unit.rarity)}</Link>,
+          },
+          ...(unit.gender ? [{
+            label: L("Gender", "性別"),
+            value: <Link to={`/units?gender=${encodeURIComponent(String(unit.gender))}`}>{tagName(loc, String(unit.gender))}</Link>,
+          }] : []),
+          ...(unit.position ? [{
+            label: L("Position", "配置"),
+            value: <Link to={`/units?position=${unit.position}`}>{positionLabels(L)[unit.position]}</Link>,
+          }] : []),
+          ...((unit.implementation_date || unit.release_year) ? [{
+            label: L("Released", "実装日"),
+            value: unit.implementation_date || unit.release_year,
+          }] : []),
+          ...(unit.artist ? [{
+            label: L("Artist", "イラスト"),
+            value: <Link to={`/artists?artist=${encodeURIComponent(unit.artist)}`}>{unit.artist}</Link>,
+          }] : []),
+        ]}
+      >
         <div className="unit-infobox-meta">
           {unit.faction && (
             <Link className="meta-chip" to={`/tags/${encodeURIComponent(unit.faction)}`} title={unit.faction}>
@@ -2652,15 +2680,14 @@ export default function UnitDetail() {
             </Link>
           )}
         </div>
-      </aside>
+      </InfoBox>
+      <Lightbox
+        items={galleryItems}
+        index={galleryAt}
+        onIndex={setGalleryAt}
+        onClose={() => setGalleryAt(null)}
+      />
 
-      <h2>
-        #{unit.id} {displayName}
-        {altName(unit.name_en, unit.name) && (
-          <span className="muted" style={{ fontSize: 14 }}> {unit.name}</span>
-        )}
-        {unit.npc && <span className="badge"> {L("NPC/test", "NPC・テスト")}</span>}
-      </h2>
 
       {unit.prince && princeTitles && <PrinceBar unitId={unit.id} data={princeTitles} />}
 

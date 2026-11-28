@@ -19,6 +19,7 @@ jobs:
       # hub's current main, the same version every build fetches
       - run: npm run hub:update
       - run: npm run typecheck
+      - run: npm run lint:design
       - name: Cache Playwright browsers
         uses: actions/cache@v4
         with:

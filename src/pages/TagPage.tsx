@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useUnits, useLocalisation, useTexts, loadJSONFile, tagName } from "../data";
-import { ColorCodedText, UnitIconLink, UnitImage } from "../components";
+import { Breadcrumbs, PageHeader, UnitGrid } from "@altterisk/game-hub";
+import { ColorCodedText, UnitIconLink, routerLink } from "../components";
+import { UnitIndexTile } from "../unitTile";
 import { tagMeta } from "../meta";
 import { usePageMeta } from "../usePageMeta";
 import type { Localisation, TagMention, TagMentions, Texts } from "../types";
@@ -95,11 +97,11 @@ export default function TagPage() {
 
   return (
     <div>
-      <Link className="back" to="/units">{L("← units", "← ユニット一覧")}</Link>
-      <h2>
-        {tagEn}
-        {tagEn !== tag && <span className="muted" style={{ fontSize: 14 }}> {tag}</span>}
-      </h2>
+      <Breadcrumbs
+        renderLink={routerLink}
+        items={[{ label: L("Units", "ユニット"), href: "/units" }, { label: tagEn }]}
+      />
+      <PageHeader title={tagEn} subtitle={tagEn !== tag ? tag : undefined} />
 
       {mentions && (["unit", "enemy"] as const).map((bucket) => {
         const list = mentions[tag]?.[bucket] || [];
@@ -127,29 +129,9 @@ export default function TagPage() {
       })}
 
       <p className="muted small">{L("{n} units with this tag", "このタグを持つユニット {n} 体", { n: carriers.length.toLocaleString() })}</p>
-      <div className="unit-grid">
-        {carriers.map((u) => (
-          <Link to={`/units/${u.id}`} className="enemy-tile unit-tile" key={u.id}>
-            <UnitImage kind="icon" id={u.id} className="unit-icon-thumb" alt={String(u.id)} />
-            <div className="enemy-tile-body unit-tile-body">
-              <div className="unit-tile-name">
-                {gameName(u.name_en, u.name) || L("(unnamed)", "(名前なし)")}
-              </div>
-              <div className="muted small unit-tile-sub">
-                #{u.id}{altName(u.name_en, u.name) ? ` · ${u.name}` : ""}
-              </div>
-              <div className="enemy-tile-attr">
-                {rarityName(u.rarity)} · {(u.class && loc?.classes[u.class]) || u.class || "?"} {u.ranged ? L("(ranged)", "(遠距離)") : ""}
-              </div>
-              {u.tags && u.tags.length > 0 && (
-                <div className="muted small unit-tile-tags">
-                  {u.tags.map((t) => tagName(loc, t)).join(", ")}
-                </div>
-              )}
-            </div>
-          </Link>
-        ))}
-      </div>
+      <UnitGrid density="row">
+        {carriers.map((u) => <UnitIndexTile key={u.id} u={u} />)}
+      </UnitGrid>
     </div>
   );
 }

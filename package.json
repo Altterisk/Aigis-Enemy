@@ -11,8 +11,10 @@
     "hub:update": "npm install --no-save github:Altterisk/game-hub#main",
     "prebuild": "npm run hub:update",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint:design": "node node_modules/@altterisk/game-hub/scripts/check-design.mjs"
   },
+  "hubDesign": { "prefix": "aigis", "css": ["src"], "src": ["src"] },
   "dependencies": {
     "@altterisk/game-hub": "github:Altterisk/game-hub#main",
     "react": "^18.3.1",

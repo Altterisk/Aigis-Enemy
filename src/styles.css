@@ -35,34 +35,6 @@ main {
 .toolbar .count, .count { color: var(--muted); margin-left: auto; }
 .loading { color: var(--muted); }
 
-/* searchable single-select combobox (class / skill / ability influence
-   dropdowns -- too many options to scan by scrolling a plain <select>) */
-.searchable-select { position: relative; width: 220px; max-width: 100%; }
-/* skill/ability influence options are long ("223 -- War God Blessing ATK
-   Buff") -- wide enough that the selected label isn't clipped mid-word. */
-.searchable-select--wide { width: 420px; }
-.searchable-select input { width: 100%; padding: 0 28px 0 12px; }
-.unit-toolbar .searchable-select--wide input { width: 100%; }
-.searchable-select input::placeholder { color: var(--muted); }
-.searchable-select-clear {
-  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
-  background: none; border: none; color: var(--muted); cursor: pointer;
-  font-size: 15px; line-height: 1; padding: 2px 4px;
-}
-.searchable-select-clear:hover { color: var(--hub-danger); }
-.searchable-select-list {
-  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20;
-  background: var(--panel2); border: 1px solid var(--hub-border-strong); border-radius: var(--hub-radius-md);
-  max-height: 320px; overflow-y: auto; box-shadow: var(--hub-shadow-popover); padding: 4px;
-}
-.searchable-select-option {
-  padding: 6px 10px; font-size: 13px; cursor: pointer; white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis; border-radius: var(--hub-radius-sm);
-}
-.searchable-select-option:hover, .searchable-select-option.selected { background: var(--hub-surface-hover); }
-.searchable-select-all { color: var(--muted); border-bottom: 1px solid var(--line); }
-.searchable-select-empty { padding: 8px 10px; font-size: 13px; color: var(--muted); }
-
 /* tables */
 .grid { width: 100%; border-collapse: collapse; font-size: 13px; }
 .grid th, .grid td {
@@ -595,31 +567,10 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   float: right;
   width: 230px;
   margin: 0 0 12px 16px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--hub-radius-xl);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-bottom: 10px;
 }
-.unit-infobox-banner {
-  width: 100%;
-  text-align: center;
-  font-weight: 700;
-  padding: 8px 6px;
-  color: var(--hub-bg);
-  background: #9fb0c9; /* Iron default */
-}
-.unit-infobox-banner.rarity-1 { background: #c98a4b; }  /* Bronze */
-.unit-infobox-banner.rarity-2 { background: #b9c2cc; }  /* Silver */
-.unit-infobox-banner.rarity-3 { background: #e0b341; }  /* Gold */
-.unit-infobox-banner.rarity-4 { background: #7fd8e8; }  /* Platinum */
-.unit-infobox-banner.rarity-5 { background: #6f6fa8; color: #fff; } /* Black */
-.unit-infobox-banner.rarity-7 { background: #5aa9e6; }  /* Sapphire */
-.unit-infobox .unit-art-img { width: 100%; border: none; border-radius: 0; margin-top: 8px; }
-.unit-infobox .unit-img--missing { width: 100%; height: 260px; border-radius: 0; margin-top: 8px; }
+.unit-infobox .hub-infobox__art { padding: 0; }
+.unit-infobox .unit-art-img { width: 100%; border: none; border-radius: 0; }
+.unit-infobox .unit-img--missing { width: 100%; height: 260px; border-radius: 0; }
 /* icon shown in place of splash art (the published site has no art files) */
 .unit-infobox .unit-img--fallback { width: auto; max-width: 106px; margin: 12px auto 4px; display: block; }
 /* /artists */
@@ -642,26 +593,10 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .artist-links:empty { display: none; }
 }
 
-/* label/value rows under the art */
-.unit-infobox-rows { width: 100%; margin: 8px 0 0; font-size: 13px; }
-.unit-infobox-rows > div {
-  display: flex; align-items: baseline; gap: 8px;
-  padding: 5px 10px;
-  border-top: 1px solid var(--line);
-}
-.unit-infobox-rows > div:last-child { border-bottom: 1px solid var(--line); }
-.unit-infobox-rows dt {
-  flex: none; width: 64px;
-  color: var(--muted); font-size: 11px; font-weight: 700;
-  letter-spacing: 0.06em; text-transform: uppercase;
-}
-.unit-infobox-rows dd { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .unit-infobox-meta {
   display: flex; flex-wrap: wrap; gap: 5px;
   justify-content: center;
   color: var(--muted); font-size: 12px;
-  margin-top: 8px;
-  padding: 0 8px;
 }
 .meta-chip {
   background: var(--panel2);
@@ -1052,16 +987,8 @@ a.meta-chip:hover { border-color: var(--accent); text-decoration: none; color: v
   .home-event-banner { width: 100%; height: auto; aspect-ratio: 160 / 94; }
 }
 
-/* unit list: wider tiles, wrapping names */
-.unit-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 8px;
-}
-.unit-tile { align-items: flex-start; }
-.unit-tile-body > div { white-space: normal; overflow: visible; }
+/* home page new-unit tiles */
 .unit-tile-name { font-weight: 700; line-height: 1.3; }
-.unit-tile-sub { line-height: 1.3; }
 
 /* toolbar: a coherent filter/search panel, laid out as two deliberate rows
    (search+class+NPC+count, then skill/ability influence+filter buttons)
@@ -1075,29 +1002,10 @@ a.meta-chip:hover { border-color: var(--accent); text-decoration: none; color: v
   border-radius: var(--hub-radius-xl);
   padding: 10px 12px;
 }
-.unit-toolbar-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  width: 100%;
-}
 .unit-toolbar select { min-width: 140px; max-width: 210px; }
 .unit-toolbar .hub-list-toolbar { margin: 0; width: 100%; }
 .unit-toolbar .hub-search__input { width: 100%; }
-.unit-toolbar-row > input[type="text"], .unit-toolbar-row > input:not([type]) {
-  flex: 1 1 220px;
-  min-width: 180px;
-  max-width: 360px;
-}
 .unit-toolbar select:hover, .unit-toolbar input:hover { border-color: var(--accent); }
-/* first row (search + class): with NPC/count/buttons moved to their own
-   rows, class now shares the row with only the search box -- let it grow
-   into the leftover space instead of sitting at its old fixed width. */
-.unit-toolbar-row .searchable-select { flex: 1 1 220px; width: auto; }
-/* skill/ability influence row: the two wide comboboxes share the row's
-   remaining space evenly. */
-.unit-toolbar-row .searchable-select--wide { flex: 1 1 320px; width: auto; }
 /* filters/reset are one logical action, not two independent buttons --
    tighter internal gap + a shared outer border reads as one grouped
    control, distinct from the wider gap used between unrelated row items. */
@@ -2303,7 +2211,6 @@ main:has(.dps-page) { max-width: 1480px; }
    (last in the file so it wins over the per-page rules above) */
 /* form fields: same look as the shared .hub-input / .hub-select */
 .toolbar input, .toolbar select,
-.searchable-select input,
 .cg-search input,
 .cg-ctl select,
 .cg-row select,
@@ -2319,7 +2226,6 @@ main:has(.dps-page) { max-width: 1480px; }
   transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
 }
 .toolbar input, .toolbar select,
-.searchable-select input,
 .cg-search input,
 .collection-tools input,
 .collection-tools select {
@@ -2327,7 +2233,6 @@ main:has(.dps-page) { max-width: 1480px; }
   font-size: 14px;
 }
 .toolbar input:hover, .toolbar select:hover,
-.searchable-select input:hover,
 .cg-search input:hover,
 .cg-ctl select:hover,
 .cg-row select:hover,
@@ -2339,7 +2244,6 @@ main:has(.dps-page) { max-width: 1480px; }
   background: var(--hub-surface-raised);
 }
 .toolbar input:focus-visible, .toolbar select:focus-visible,
-.searchable-select input:focus-visible,
 .cg-search input:focus-visible,
 .cg-ctl select:focus-visible,
 .cg-row select:focus-visible,

@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 
 test("unit header shows the EN name with the JP original underneath", async ({ page }) => {
   await page.goto("/units/10");
-  const heading = page.locator("h2").first();
-  await expect(heading).toContainText("#10");
-  await expect(heading).toContainText("Bernard");
-  await expect(heading.locator(".muted")).not.toBeEmpty();
+  const header = page.locator(".hub-page-header");
+  await expect(header.locator("h1")).toContainText("Bernard");
+  await expect(header.locator(".hub-page-header__id")).toHaveText("#10");
+  await expect(header.locator(".hub-page-header__subtitle")).not.toBeEmpty();
 });
 
 test("unit detail opens on the stats tab and switches to the gallery", async ({ page }) => {
@@ -59,7 +59,7 @@ const HAND_NAMED: [number, string][] = [
 for (const [id, name] of HAND_NAMED) {
   test(`hand-translated name #${id} = ${name}`, async ({ page }) => {
     await page.goto(`/units/${id}`);
-    await expect(page.locator("h2").first()).toContainText(name);
+    await expect(page.locator("h1").first()).toContainText(name);
   });
 }
 
@@ -82,7 +82,7 @@ test("a prince title card links its levels and the prince page", async ({ page }
 test("the unit list leaves prince cards out", async ({ page }) => {
   await page.goto("/units?q=Keraunos");
   await expect(page.locator(".prince-list-link")).toBeVisible();
-  await expect(page.locator(".unit-grid a[href='/units/552']")).toHaveCount(0);
+  await expect(page.locator(".hub-unit-grid a[href='/units/552']")).toHaveCount(0);
 });
 
 test("a one-copy-only unit shows its formation restriction", async ({ page }) => {
@@ -137,7 +137,7 @@ test("gallery lightbox steps with arrow keys and closes on Escape", async ({ pag
 
 test("unit breadcrumbs return to the filtered list", async ({ page }) => {
   await page.goto("/units?rarity=Black");
-  await page.locator(".unit-grid .unit-tile").first().click();
+  await page.locator(".hub-unit-grid .hub-unit-tile").first().click();
   await expect(page).toHaveURL(/\/units\/\d+$/);
   await page.locator(".hub-crumbs a", { hasText: "Units" }).click();
   await expect(page).toHaveURL(/\/units\?rarity=Black/);
@@ -153,7 +153,7 @@ test("unit page fits a phone screen", async ({ page }) => {
 
 test("infobox artist links to that artist's section on the artist list", async ({ page }) => {
   await page.goto("/units/2908");
-  const artist = page.locator(".unit-infobox-rows a", { hasText: "内有一馬" });
+  const artist = page.locator(".hub-infobox__rows a", { hasText: "内有一馬" });
   await expect(artist).toBeVisible();
   await artist.click();
   await expect(page).toHaveURL(/\/artists\?artist=/);

@@ -2,7 +2,7 @@
 
 test("unit list renders tiles with English names", async ({ page }) => {
   await page.goto("/units");
-  const tiles = page.locator(".unit-grid .unit-tile");
+  const tiles = page.locator(".hub-unit-grid .hub-unit-tile");
   await expect(tiles.first()).toBeVisible();
   expect(await tiles.count()).toBeGreaterThan(10);
 });
@@ -10,7 +10,7 @@ test("unit list renders tiles with English names", async ({ page }) => {
 test("search filters the list and reaches the unit page", async ({ page }) => {
   await page.goto("/units");
   await page.getByPlaceholder("Search id / name / class").fill("Bernard");
-  const tile = page.locator(".unit-grid .unit-tile", { hasText: "Bernard" }).first();
+  const tile = page.locator(".hub-unit-grid .hub-unit-tile", { hasText: "Bernard" }).first();
   await expect(tile).toBeVisible();
   await tile.click();
   await expect(page).toHaveURL(/\/units\/\d+$/);
@@ -26,30 +26,31 @@ test("unit detail loads directly by id", async ({ page }) => {
 
 test("rarity URL filter narrows the list to Black units", async ({ page }) => {
   await page.goto("/units?rarity=Black");
-  const attrs = page.locator(".unit-grid .unit-tile .enemy-tile-attr");
+  const attrs = page.locator(".hub-unit-grid .hub-unit-tile__subtitle");
   await expect(attrs.first()).toBeVisible();
   for (let i = 0; i < Math.min(5, await attrs.count()); i += 1) {
     await expect(attrs.nth(i)).toContainText("Black");
   }
 });
 
-test("class filter narrows the list via the searchable select", async ({ page }) => {
+test("class filter narrows the list via the class chip search", async ({ page }) => {
   await page.goto("/units");
-  await page.getByPlaceholder("all classes").fill("Soldier");
-  const option = page
-    .locator(".searchable-select-option:not(.searchable-select-all)", { hasText: "Soldier" })
-    .first();
+  const toggle = page.locator(".hub-filter-panel__toggle");
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await page.getByPlaceholder("Search classes").fill("Soldier");
+  const option = page.locator(".hub-chip-search .hub-chip", { hasText: /^Soldier/ }).first();
   await expect(option).toBeVisible();
   await option.click();
-  await expect(page.locator(".unit-grid .unit-tile").first()).toBeVisible();
-  await expect(page.locator(".unit-grid .unit-tile .enemy-tile-attr").first()).toContainText("Soldier");
+  await expect(page).toHaveURL(/[?&]cls=/);
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile").first()).toBeVisible();
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile__subtitle").first()).toContainText("Soldier");
 });
 
 test("pager switches to the next page of tiles", async ({ page }) => {
   await page.goto("/units");
-  const firstName = await page.locator(".unit-tile-name").first().innerText();
+  const firstName = await page.locator(".hub-unit-tile__title").first().innerText();
   await page.locator(".hub-pager button", { hasText: "Next" }).first().click();
-  await expect(page.locator(".unit-tile-name").first()).not.toHaveText(firstName);
+  await expect(page.locator(".hub-unit-tile__title").first()).not.toHaveText(firstName);
   await expect(page.locator(".hub-pager").first()).toContainText("Page 2");
   await expect(page).toHaveURL(/[?&]page=1(&|$)/);
 });
@@ -57,13 +58,13 @@ test("pager switches to the next page of tiles", async ({ page }) => {
 test("old 0-based ?page= links open the same page", async ({ page }) => {
   await page.goto("/units?page=2&rarity=Black");
   await expect(page.locator(".hub-pager").first()).toContainText("Page 3");
-  await expect(page.locator(".unit-grid .unit-tile .enemy-tile-attr").first()).toContainText("Black");
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile__subtitle").first()).toContainText("Black");
 });
 
 test("back/forward restores unit filters", async ({ page }) => {
   await page.goto("/units?rarity=Black&q=a");
-  await expect(page.locator(".unit-grid .unit-tile").first()).toBeVisible();
-  await page.locator(".unit-grid .unit-tile").first().click();
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile").first()).toBeVisible();
+  await page.locator(".hub-unit-grid .hub-unit-tile").first().click();
   await expect(page).toHaveURL(/\/units\/\d+$/);
   await page.goBack();
   await expect(page).toHaveURL(/rarity=Black/);
@@ -73,7 +74,7 @@ test("back/forward restores unit filters", async ({ page }) => {
 test("filter panel toggles and the list fits a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("/units");
-  await expect(page.locator(".unit-grid .unit-tile").first()).toBeVisible();
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile").first()).toBeVisible();
   const toggle = page.locator(".hub-filter-panel__toggle");
   const wasOpen = (await toggle.getAttribute("aria-expanded")) === "true";
   await toggle.click();
@@ -84,23 +85,23 @@ test("filter panel toggles and the list fits a phone screen", async ({ page }) =
 
 test("unit tiles show faction and race tags in English", async ({ page }) => {
   await page.goto("/units?q=2913");
-  const tags = page.locator(".unit-grid .unit-tile .unit-tile-tags").first();
+  const tags = page.locator(".hub-unit-grid .hub-unit-tile__badges").first();
   await expect(tags).toContainText("White Empire");
   await expect(tags).not.toContainText("白の帝国");
 });
 
 test("gender codes 100 and 4 show as Support and Genderless", async ({ page }) => {
   await page.goto("/units?q=2913");
-  const support = page.locator(".unit-grid .unit-tile .unit-tile-tags").first();
+  const support = page.locator(".hub-unit-grid .hub-unit-tile__badges").first();
   await expect(support).toContainText("Support");
   await expect(support).not.toContainText("100");
   await page.goto("/units?q=Platinum%20Armor&npc=1");
-  await expect(page.locator(".unit-grid .unit-tile .unit-tile-tags").first()).toContainText("Genderless");
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile__badges").first()).toContainText("Genderless");
 });
 
 test("avatar units (ability 353) form their own Anywhere position", async ({ page }) => {
   await page.goto("/units?position=anywhere");
-  await expect(page.locator(".unit-grid .unit-tile")).toHaveCount(2);
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile")).toHaveCount(2);
   await page.goto("/units/2940");
   await expect(page.locator("main")).toContainText("Anywhere (designated tile)");
   await page.goto("/units/2939");
@@ -109,25 +110,25 @@ test("avatar units (ability 353) form their own Anywhere position", async ({ pag
 
 test("trait filters: hero, support, crossover, third scene and trading post", async ({ page }) => {
   await page.goto("/units?trait=hero&q=2940");
-  await expect(page.locator(".unit-grid .unit-tile")).toHaveCount(1);
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile")).toHaveCount(1);
   await page.goto("/units?trait=support&q=2913");
-  await expect(page.locator(".unit-grid .unit-tile")).toHaveCount(1);
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile")).toHaveCount(1);
   await page.goto("/units?trait=crossover&q=2913");
-  await expect(page.locator(".unit-grid .unit-tile")).toHaveCount(0);
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile")).toHaveCount(0);
   await page.goto("/units?trait=crossover&q=2700");
-  await expect(page.locator(".unit-grid .unit-tile")).toHaveCount(1);
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile")).toHaveCount(1);
   await page.goto("/units?trait=crossover,support&q=2913");
-  await expect(page.locator(".unit-grid .unit-tile")).toHaveCount(0);
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile")).toHaveCount(0);
   await page.goto("/units?trait=third_scene&q=32");
-  await expect(page.locator(".unit-grid .unit-tile", { hasText: "Camilla" }).first()).toBeVisible();
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile", { hasText: "Camilla" }).first()).toBeVisible();
   await page.goto("/units?trait=third_scene&q=2940");
-  await expect(page.locator(".unit-grid .unit-tile")).toHaveCount(0);
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile")).toHaveCount(0);
   await page.goto("/units?trait=trading_post&q=Nina");
-  await expect(page.locator(".unit-grid .unit-tile", { hasText: "Nina" }).first()).toBeVisible();
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile", { hasText: "Nina" }).first()).toBeVisible();
   await page.goto("/units?trait=trading_post&q=Izelf");
-  await expect(page.locator(".unit-grid .unit-tile", { hasText: "Izelf" }).first()).toBeVisible();
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile", { hasText: "Izelf" }).first()).toBeVisible();
   await page.goto("/units?trait=trading_post&q=Saki");
-  await expect(page.locator(".unit-grid .unit-tile", { hasText: "Saki" }).first()).toBeVisible();
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile", { hasText: "Saki" }).first()).toBeVisible();
   await page.goto("/units?trait=trading_post&q=2913");
-  await expect(page.locator(".unit-grid .unit-tile")).toHaveCount(0);
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile")).toHaveCount(0);
 });

@@ -5,9 +5,9 @@
 // levels of one emblem. The rest are stat titles (HP/ATK/DEF/skill bonus).
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { SearchBox } from "@altterisk/game-hub";
+import { PageHeader, SearchBox, UnitGrid, UnitTile } from "@altterisk/game-hub";
 import { usePrinceTitles } from "../data";
-import { UnitImage } from "../components";
+import { UnitImage, routerLink } from "../components";
 import {
   PRINCE_ID, conditionEn, explanEn, familyName, familyTitle, princeFamilies,
   type PrinceFamily,
@@ -80,18 +80,22 @@ export default function Prince() {
 
   return (
     <div className="prince-page">
-      <h2>{L("Prince", "王子")}</h2>
+      <PageHeader title={L("Prince", "王子")} />
       <p className="muted">
         {L("The Prince is the player character. Equipping a title emblem turns him into another card with its own class, skills, abilities and stats; each emblem upgrade (Lv2–Lv4) is a separate card. {f} title forms, {c} cards.", "王子はプレイヤーキャラクターです。称号の紋章を装備すると、クラス・スキル・アビリティ・ステータスが異なる別のカードになります。紋章の強化 (Lv2〜Lv4) はそれぞれ別のカードです。称号の形態 {f} 種、カード {c} 枚。", { f: forms.length, c: cardCount })}
       </p>
 
-      <Link to={`/units/${PRINCE_ID}`} className="enemy-tile unit-tile prince-base">
-        <UnitImage kind="icon" id={PRINCE_ID} className="unit-icon-thumb" alt="" />
-        <div className="enemy-tile-body unit-tile-body">
-          <div className="unit-tile-name">{gameName(base.name_en, base.name) || L("Prince", "王子")} — {L("no title", "称号なし")}</div>
-          <div className="muted small">#{PRINCE_ID} · {L("base stats, skills, quotes and art", "基本のステータス・スキル・台詞・イラスト")}</div>
-        </div>
-      </Link>
+      <UnitGrid density="row" className="prince-base">
+        <UnitTile
+          density="row"
+          href={`/units/${PRINCE_ID}`}
+          renderLink={routerLink}
+          art={<UnitImage kind="icon" id={PRINCE_ID} alt="" />}
+          title={`${gameName(base.name_en, base.name) || L("Prince", "王子")} — ${L("no title", "称号なし")}`}
+          id={`#${PRINCE_ID}`}
+          subtitle={L("base stats, skills, quotes and art", "基本のステータス・スキル・台詞・イラスト")}
+        />
+      </UnitGrid>
 
       <h3>{L("Title forms", "称号の形態")}</h3>
       <div className="toolbar">

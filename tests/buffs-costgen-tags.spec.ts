@@ -176,7 +176,7 @@ test("costgen chart labels carry the unit icon and export to PNG", async ({ page
 
 test("tag page lists mentions for a known tag", async ({ page }) => {
   await page.goto(`/tags/${encodeURIComponent("獣人")}`);
-  await expect(page.locator("h2")).toBeVisible();
+  await expect(page.locator("h1")).toBeVisible();
   await expect(page.locator(".tag-mentions").first()).toBeVisible();
   const classSection = page
     .locator(".tag-effect-section")

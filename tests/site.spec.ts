@@ -48,8 +48,8 @@ test("unit list puts the newest release first, not the highest id", async ({ pag
   const units: { id: number; npc?: boolean; prince?: boolean; implementation_date?: string | null }[] =
     await (await page.request.get("/data/units.json")).json();
   await page.goto("/units");
-  await expect(page.locator(".unit-grid .unit-tile").first()).toBeVisible();
-  const ids = await page.locator(".unit-grid .unit-tile-sub").evaluateAll((els) =>
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile").first()).toBeVisible();
+  const ids = await page.locator(".hub-unit-grid .hub-unit-tile__id").evaluateAll((els) =>
     els.slice(0, 20).map((e) => Number(/#(\d+)/.exec(e.textContent ?? "")?.[1])));
   const date = new Map(units.map((u) => [u.id, u.implementation_date || ""]));
   const dates = ids.map((id) => date.get(id)!);
@@ -84,7 +84,7 @@ test("header navigation reaches every page", async ({ page }) => {
 test("old hash links move to the same path", async ({ page }) => {
   await page.goto("/#/units/101?tab=quotes");
   await expect(page).toHaveURL(/\/units\/101\?tab=quotes$/);
-  await expect(page.locator(".detail h2, h2").first()).toContainText("#101");
+  await expect(page.locator(".hub-page-header__id")).toHaveText("#101");
 });
 
 test("pages set their own title and canonical", async ({ page }) => {

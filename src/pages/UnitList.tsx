@@ -1,94 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useUnits, useUnitInfluenceLabels, useLocalisation, useEventInfo, loadJSONFile, tagName } from "../data";
 import { canDeploy, deployExpression } from "../deployRule";
+import { UnitIndexTile } from "../unitTile";
 import { UnitImage } from "../components";
-import { CheckboxGroup, EmptyState, FilterChip, FilterPanel, ListToolbar, Pager, SearchBox } from "@altterisk/game-hub";
+import { CheckboxGroup, ChipSearch, EmptyState, FilterChip, FilterPanel, FilterRow, ListToolbar, Pager, SearchBox, UnitGrid } from "@altterisk/game-hub";
 import { useUiStore } from "../store";
 import type { Stage, UnitIndexEntry, UnitInfluenceLabel, TagMentions } from "../types";
 import { altName, gameName, rarityName, useHubLabels, useL, useLang } from "../i18n";
 import { baseRarity, genderOpts, hasTrait, positionOpts, traitOpts, unitFilterOptions, useBondQuestIds } from "../unitFilters";
 
 const PAGE = 60;
-
-// Searchable single-select combobox: a text input that filters a long
-// option list live, for dropdowns too large to scan by scrolling (class
-// names, skill/ability influence ids). value="" means "no filter".
-function SearchableSelect({
-  value, options, placeholder, onChange, wide, emptyText,
-}: {
-  value: string;
-  options: { value: string; label: string }[];
-  placeholder: string;
-  onChange: (v: string) => void;
-  wide?: boolean;
-  emptyText: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const selectedRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const selected = options.find((o) => o.value === value);
-  const term = query.trim().toLowerCase();
-  const filtered = term
-    ? options.filter((o) => o.label.toLowerCase().includes(term) || o.value.toLowerCase().includes(term))
-    : options;
-  // the option list's onMouseDown preventDefault (below) keeps the input
-  // natively focused through a click, so close() must blur it explicitly --
-  // otherwise the next click on an already-focused input fires no focus
-  // event and never reopens the list.
-  const close = () => { setOpen(false); setQuery(""); inputRef.current?.blur(); };
-  const pick = (v: string) => { onChange(v); close(); };
-  // opening always resets to a blank, unfiltered search box; the current
-  // selection is surfaced via scrollIntoView + the .selected highlight
-  // below instead of prefilling the query.
-  const openAt = () => setOpen(true);
-  useEffect(() => {
-    if (open) selectedRef.current?.scrollIntoView({ block: "center" });
-  }, [open]);
-  return (
-    <div
-      className={`searchable-select${wide ? " searchable-select--wide" : ""}`}
-      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) close(); }}
-    >
-      <input
-        ref={inputRef}
-        value={open ? query : (selected?.label || "")}
-        placeholder={placeholder}
-        onFocus={openAt}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      {value && (
-        <button
-          type="button"
-          className="searchable-select-clear"
-          onClick={() => { onChange(""); close(); }}
-          title={`× ${placeholder}`}
-        >
-          ×
-        </button>
-      )}
-      {open && (
-        <div className="searchable-select-list" onMouseDown={(e) => e.preventDefault()}>
-          <div className="searchable-select-option searchable-select-all" onClick={() => pick("")}>
-            {placeholder}
-          </div>
-          {filtered.slice(0, 300).map((o) => (
-            <div
-              key={o.value}
-              ref={o.value === value ? selectedRef : undefined}
-              className={`searchable-select-option${o.value === value ? " selected" : ""}`}
-              onClick={() => pick(o.value)}
-            >
-              {o.label}
-            </div>
-          ))}
-          {filtered.length === 0 && <div className="searchable-select-empty">{emptyText}</div>}
-        </div>
-      )}
-    </div>
-  );
-}
 
 // dropdown text for an influence id: "12 — Block" when labeled, else raw id.
 function influenceOption(
@@ -267,7 +189,8 @@ export default function UnitList() {
   ]);
 
   const activeCount = rarityF.length + positionF.length + genderF.length + factionF.length
-    + raceF.length + attrF.length + seasonF.length + yearF.length + traitF.length;
+    + raceF.length + attrF.length + seasonF.length + yearF.length + traitF.length
+    + (cls ? 1 : 0) + (sInf ? 1 : 0) + (aInf ? 1 : 0);
   const activeParams = [...new Set(params.keys())].filter((k) => k !== "page" && params.get(k)).length;
   const resetAll = () => setParams(new URLSearchParams(), { replace: true });
 
@@ -291,34 +214,33 @@ export default function UnitList() {
             </FilterChip>
           )}
         />
-        <div className="unit-toolbar-row">
-          <SearchableSelect
-            value={cls}
-            placeholder={L("all classes", "すべてのクラス")}
-            emptyText={L("no matches", "該当なし")}
-            options={classOpts.map((c) => ({ value: c, label: loc?.classes[c] || c }))}
-            onChange={(v) => setParam("cls", v || null)}
-          />
-          <SearchableSelect
-            wide
-            value={sInf}
-            placeholder={L("all skill influences", "すべてのスキル効果")}
-            emptyText={L("no matches", "該当なし")}
-            options={sInfOpts.map((i) => ({ value: String(i), label: influenceOption(i, influenceLabels?.skill) }))}
-            onChange={(v) => setParam("sInf", v || null)}
-          />
-          <SearchableSelect
-            wide
-            value={aInf}
-            placeholder={L("all ability influences", "すべてのアビリティ効果")}
-            emptyText={L("no matches", "該当なし")}
-            options={aInfOpts.map((i) => ({ value: String(i), label: influenceOption(i, influenceLabels?.ability) }))}
-            onChange={(v) => setParam("aInf", v || null)}
-          />
-        </div>
       </div>
 
       <FilterPanel open={showFilters} onToggle={() => setShowFilters(!showFilters)} activeCount={activeCount} phoneOnly={false} labels={hub.filters}>
+        <FilterRow label={L("Class", "クラス")}>
+          <ChipSearch
+            placeholder={L("Search classes", "クラスを検索")}
+            options={classOpts.map((c) => ({ value: c, label: loc?.classes[c] || c, text: `${loc?.classes[c] || ""} ${c}` }))}
+            selected={cls ? [cls] : []}
+            onToggle={(v) => setParam("cls", v === cls ? null : v)}
+          />
+        </FilterRow>
+        <FilterRow label={L("Skill influence", "スキル効果")}>
+          <ChipSearch
+            placeholder={L("Search skill influences", "スキル効果を検索")}
+            options={sInfOpts.map((i) => ({ value: String(i), label: influenceOption(i, influenceLabels?.skill) }))}
+            selected={sInf ? [sInf] : []}
+            onToggle={(v) => setParam("sInf", v === sInf ? null : v)}
+          />
+        </FilterRow>
+        <FilterRow label={L("Ability influence", "アビリティ効果")}>
+          <ChipSearch
+            placeholder={L("Search ability influences", "アビリティ効果を検索")}
+            options={aInfOpts.map((i) => ({ value: String(i), label: influenceOption(i, influenceLabels?.ability) }))}
+            selected={aInf ? [aInf] : []}
+            onToggle={(v) => setParam("aInf", v === aInf ? null : v)}
+          />
+        </FilterRow>
         <CheckboxGroup title={L("Rarity", "レア度")} options={rarityOpts} selected={rarityF} onToggle={(v) => toggleCsv("rarity", rarityF, v)} />
         <CheckboxGroup title={L("Position", "配置")} options={positionOpts(L)} selected={positionF} onToggle={(v) => toggleCsv("position", positionF, v)} />
         <CheckboxGroup title={L("Gender", "性別")} options={genderOpts(L)} selected={genderF} onToggle={(v) => toggleCsv("gender", genderF, v)} />
@@ -333,7 +255,7 @@ export default function UnitList() {
             className="filter-clear-btn"
             onClick={() => {
               const next = new URLSearchParams(params);
-              ["rarity", "position", "gender", "faction", "race", "attr", "season", "year", "trait", "page"]
+              ["cls", "sInf", "aInf", "rarity", "position", "gender", "faction", "race", "attr", "season", "year", "trait", "page"]
                 .forEach((k) => next.delete(k));
               setParams(next, { replace: true });
             }}
@@ -416,29 +338,11 @@ export default function UnitList() {
         </Link>
       )}
 
-      <div className="unit-grid">
+      <UnitGrid density="row">
         {shown.map((u) => (
-          <Link to={`/units/${u.id}`} className="enemy-tile unit-tile" key={u.id}>
-            <UnitImage kind="icon" id={u.id} className="unit-icon-thumb" alt={String(u.id)} />
-            <div className="enemy-tile-body unit-tile-body">
-              <div className="unit-tile-name">
-                {gameName(u.name_en, u.name) || L("(unnamed)", "(名前なし)")}
-              </div>
-              <div className="muted small unit-tile-sub">
-                #{u.id}{altName(u.name_en, u.name) ? ` · ${u.name}` : ""}
-              </div>
-              <div className="enemy-tile-attr">
-                {rarityName(u.rarity)} · {(u.class && loc?.classes[u.class]) || u.class || "?"} {u.ranged ? L("(ranged)", "(遠距離)") : ""}
-              </div>
-              {u.tags && u.tags.length > 0 && (
-                <div className="muted small unit-tile-tags">
-                  {u.tags.map((t) => tagName(loc, t)).join(", ")}
-                </div>
-              )}
-            </div>
-          </Link>
+          <UnitIndexTile key={u.id} u={u} />
         ))}
-      </div>
+      </UnitGrid>
 
       <Pager page={page + 1} pages={pages} onPage={(p) => setParam("page", p > 1 ? String(p - 1) : null)} labels={hub.pager} />
     </div>

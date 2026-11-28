@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { SegmentedButtons, SiteShell, homeLink } from "@altterisk/game-hub";
+import { SegmentedButtons, SiteShell, homeLink, routerLinks } from "@altterisk/game-hub";
 import { LIST_META } from "./meta";
 import { usePageMeta } from "./usePageMeta";
 import { LANGS, hubLabels, setLang, useL, useLang, type Lang } from "./i18n";
@@ -20,27 +20,28 @@ export default function App() {
   usePageMeta(LIST_META[pathname.replace(/\/$/, "")] ?? null);
   const L = useL();
   const hub = hubLabels(useLang());
+  const nav: [string, string][] = [
+    ["/units", L("Units", "ユニット")],
+    ["/prince", L("Prince", "王子")],
+    ["/collection", L("Collection", "所持")],
+    ["/enemies", L("Enemies", "敵")],
+    ["/stages", L("Stages", "ステージ")],
+    ["/story", L("Story", "ストーリー")],
+    ["/buffs", L("Buffs", "バフ")],
+    ["/costgen", L("Cost Gen", "コスト回復")],
+    ["/dps", "DPS"],
+    ["/team", L("Team", "編成")],
+    ["/weather", L("Weather", "天候")],
+  ];
   // contained={false}: pages render straight into <main>, which styles.css sizes
   return (
     <SiteShell
       game="aigis"
       logo={<img src="/logo.png" alt="" />}
       renderHomeLink={homeLink(Link, "to")}
-      nav={
-        <>
-          <NavLink to="/units">{L("Units", "ユニット")}</NavLink>
-          <NavLink to="/prince">{L("Prince", "王子")}</NavLink>
-          <NavLink to="/collection">{L("Collection", "所持")}</NavLink>
-          <NavLink to="/enemies">{L("Enemies", "敵")}</NavLink>
-          <NavLink to="/stages">{L("Stages", "ステージ")}</NavLink>
-          <NavLink to="/story">{L("Story", "ストーリー")}</NavLink>
-          <NavLink to="/buffs">{L("Buffs", "バフ")}</NavLink>
-          <NavLink to="/costgen">{L("Cost Gen", "コスト回復")}</NavLink>
-          <NavLink to="/dps">DPS</NavLink>
-          <NavLink to="/team">{L("Team", "編成")}</NavLink>
-          <NavLink to="/weather">{L("Weather", "天候")}</NavLink>
-        </>
-      }
+      nav={<>{nav.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}</>}
+      menu={[{ items: nav.map(([href, label]) => ({ href, label, active: pathname === href || pathname.startsWith(`${href}/`) })) }]}
+      renderLink={routerLinks(Link, "to")}
       actions={<LanguagePicker />}
       barLabels={hub.bar}
       errorLabels={hub.error}
