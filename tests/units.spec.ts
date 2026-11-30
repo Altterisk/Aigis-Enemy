@@ -132,3 +132,40 @@ test("trait filters: hero, support, crossover, third scene and trading post", as
   await page.goto("/units?trait=trading_post&q=2913");
   await expect(page.locator(".hub-unit-grid .hub-unit-tile")).toHaveCount(0);
 });
+
+test("summon pool filter: standard, empire, hero, collab and paid", async ({ page }) => {
+  const tiles = page.locator(".hub-unit-grid .hub-unit-tile");
+  await page.goto("/units?summon=standard&q=2932");
+  await expect(tiles).toHaveCount(1);
+  await page.goto("/units?summon=empire&q=2932");
+  await expect(tiles).toHaveCount(0);
+  await page.goto("/units?summon=empire&q=2915");
+  await expect(tiles).toHaveCount(1);
+  await page.goto("/units?summon=hero&q=903");
+  await expect(tiles).toHaveCount(1);
+  await page.goto("/units?summon=hero&q=2891");
+  await expect(tiles).toHaveCount(0);
+  await page.goto("/units?summon=paid&q=2891");
+  await expect(tiles).toHaveCount(1);
+  await page.goto("/units?summon=collab,standard&q=2700");
+  await expect(tiles).toHaveCount(1);
+  await page.goto("/units?summon=standard");
+  const toggle = page.locator(".hub-filter-panel__toggle");
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await expect(page.getByText("Summon pool", { exact: true })).toBeVisible();
+});
+
+test("anniversary selection ticket filter picks the ticket's year", async ({ page }) => {
+  const tiles = page.locator(".hub-unit-grid .hub-unit-tile");
+  await page.goto("/units?anniv=13&q=2932");
+  await expect(tiles).toHaveCount(0);
+  await page.goto("/units?anniv=13&q=2724");
+  await expect(tiles).toHaveCount(1);
+  await page.goto("/units?anniv=12.5&q=2724");
+  await expect(tiles).toHaveCount(0);
+  await page.goto("/units?anniv=4&q=Minerva");
+  await expect(tiles.first()).toBeVisible();
+  const toggle = page.locator(".hub-filter-panel__toggle");
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await expect(page.getByText("13th", { exact: true })).toBeVisible();
+});

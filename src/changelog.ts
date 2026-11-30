@@ -26,6 +26,16 @@ export const KIND_LABEL: Record<ChangeKind, Text> = {
 
 export const RELEASES: Release[] = [
   {
+    date: "2026-12-01",
+    title: { en: "Summon pool and anniversary ticket filters", ja: "召喚対象・周年チケットフィルター" },
+    entries: [
+      { kind: "feature", text: {
+        en: "Units: new Summon pool filter: Standard, Seasonal, White Empire, Hero, Collab, and Paid / not in a pool. Standard, White Empire and Hero follow the game's newest summon ticket pools, so new units appear as soon as they join a pool. Also an Anniversary selection ticket filter by year (4th to 13th).",
+        ja: "ユニット一覧: 召喚対象フィルターを追加（通常・季節限定・白の帝国・英傑・コラボ・有償/召喚対象外）。通常・白の帝国・英傑はゲーム内の最新の召喚チケット排出対象に基づくため、新ユニットも追加され次第反映されます。周年記念選択チケット（4周年〜13周年）の対象で絞り込むフィルターも追加。",
+      } },
+    ],
+  },
+  {
     date: "2026-11-28",
     title: { en: "English stage names", ja: "ステージ名の英語表示" },
     entries: [

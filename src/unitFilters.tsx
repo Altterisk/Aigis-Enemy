@@ -26,6 +26,28 @@ export const genderOpts = (L: Pick) => [
   { value: "Male", label: L("Male", "男性") },
 ];
 
+// Summon pool (export_units.py `summon`): standard / empire / hero = in the
+// newest ticket pool of that banner; seasonal, collab; paid = a premium card
+// in no summon pool, or one sold as a single-card ticket.
+export const summonOpts = (L: Pick) => [
+  { value: "standard", label: L("Standard", "通常") },
+  { value: "seasonal", label: L("Seasonal", "季節限定") },
+  { value: "empire", label: L("White Empire", "白の帝国") },
+  { value: "hero", label: L("Hero", "英傑") },
+  { value: "collab", label: L("Collab", "コラボ") },
+  { value: "paid", label: L("Paid / not in a pool", "有償・召喚対象外") },
+];
+// Anniversary selection ticket (N周年 Black / Platinum, export_units.py
+// `anniversary`): the anniversaries whose ticket lists the unit.
+export function inAnniversary(u: UnitIndexEntry, sel: string[]): boolean {
+  return (u.anniversary || []).some((y) => sel.includes(y));
+}
+export const annivLabels = (opts: { value: string }[], L: Pick) =>
+  opts.map((o) => ({ value: o.value, label: L(`${o.value}th`, `${o.value}周年`) }));
+export function inSummon(u: UnitIndexEntry, sel: string[]): boolean {
+  return (u.summon || []).some((s) => sel.includes(s));
+}
+
 // Unit traits (each checked trait is required): Hero rarity variant, Support
 // (CardData Kind 100), crossover series, no second awakening, no 150%
 // affection bonus (card slot 3), a third (bond-quest) scene, sold in the
@@ -85,7 +107,9 @@ export function unitFilterOptions(units: UnitIndexEntry[] | null | undefined, lo
   const attr = new Set<string>();
   const season = new Set<string>();
   const year = new Set<number>();
+  const anniv = new Set<string>();
   (units || []).forEach((u) => {
+    (u.anniversary || []).forEach((y) => anniv.add(y));
     if (u.npc) return;
     if (u.rarity) { rarity.add(baseRarity(u.rarity)); track(baseRarity(u.rarity), u.rarity_id); }
     if (u.faction) { faction.add(u.faction); track(u.faction, u.faction_id); }
@@ -103,11 +127,13 @@ export function unitFilterOptions(units: UnitIndexEntry[] | null | undefined, lo
     raceOpts: toOpts(race, loc?.races),
     attrOpts: toOpts(attr, loc?.tags),
     seasonOpts: toOpts(season, loc?.tags),
+    annivOpts: [...anniv].sort((a, b) => Number(b) - Number(a))
+      .map((y) => ({ value: y, label: y })),
     yearOpts: [...year].sort((a, b) => a - b).map((y) => ({ value: String(y), label: String(y) })),
   };
 }
 
-const KEYS = ["rarity", "position", "gender", "faction", "race", "attr", "season", "year", "trait"] as const;
+const KEYS = ["rarity", "position", "gender", "faction", "race", "attr", "season", "year", "summon", "anniv", "trait"] as const;
 type Key = (typeof KEYS)[number];
 
 // The unit list's filters applied to some other page's units, stored in the URL as
@@ -154,6 +180,8 @@ export function useUnitFilters(
     if (sel.attr.length && !(u.identity_tags || []).some((t) => sel.attr.includes(t))) return false;
     if (sel.season.length && !(u.genus && sel.season.includes(u.genus))) return false;
     if (sel.year.length && !(u.release_year && sel.year.includes(String(u.release_year)))) return false;
+    if (sel.summon.length && !inSummon(u, sel.summon)) return false;
+    if (sel.anniv.length && !inAnniversary(u, sel.anniv)) return false;
     if (sel.trait.length && !sel.trait.every((t) => hasTrait(u, t, bondQuest))) return false;
     return true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -175,6 +203,8 @@ export function useUnitFilters(
       <CheckboxGroup title={L("Attribute", "属性")} options={opts.attrOpts} selected={sel.attr} onToggle={(v) => toggle("attr", v)} />
       <CheckboxGroup title={L("Season", "季節")} options={opts.seasonOpts} selected={sel.season} onToggle={(v) => toggle("season", v)} />
       <CheckboxGroup title={L("Release Year", "実装年")} options={opts.yearOpts} selected={sel.year} onToggle={(v) => toggle("year", v)} />
+      <CheckboxGroup title={L("Summon pool", "召喚")} options={summonOpts(L)} selected={sel.summon} onToggle={(v) => toggle("summon", v)} />
+      <CheckboxGroup title={L("Anniversary selection ticket", "周年記念選択チケット")} options={annivLabels(opts.annivOpts, L)} selected={sel.anniv} onToggle={(v) => toggle("anniv", v)} />
       <CheckboxGroup title={L("Traits", "特徴")} options={traitOpts(L)} selected={sel.trait} onToggle={(v) => toggle("trait", v)} />
       {activeCount > 0 && (
         <button className="hub-btn hub-btn--sm hub-btn--ghost" onClick={clear}>{L("clear", "解除")}</button>

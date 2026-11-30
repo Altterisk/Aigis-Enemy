@@ -8,7 +8,7 @@ import { CheckboxGroup, ChipSearch, EmptyState, FilterChip, FilterPanel, FilterR
 import { useUiStore } from "../store";
 import type { Stage, UnitIndexEntry, UnitInfluenceLabel, TagMentions } from "../types";
 import { altName, gameName, rarityName, useHubLabels, useL, useLang } from "../i18n";
-import { baseRarity, genderOpts, hasTrait, positionOpts, traitOpts, unitFilterOptions, useBondQuestIds } from "../unitFilters";
+import { baseRarity, genderOpts, annivLabels, hasTrait, inAnniversary, inSummon, positionOpts, summonOpts, traitOpts, unitFilterOptions, useBondQuestIds } from "../unitFilters";
 
 const PAGE = 60;
 
@@ -76,6 +76,8 @@ export default function UnitList() {
   const attrF = csv("attr");
   const seasonF = csv("season");
   const yearF = csv("year");
+  const summonF = csv("summon");
+  const annivF = csv("anniv");
   const traitF = csv("trait");
   const bondQuest = useBondQuestIds(traitF.includes("third_scene"));
 
@@ -145,7 +147,7 @@ export default function UnitList() {
   // vocabulary; the rest are whatever the data actually contains (no
   // hand-maintained list to fall out of sync with new units).
   const {
-    rarityOpts, factionOpts, raceOpts, attrOpts, seasonOpts, yearOpts,
+    rarityOpts, factionOpts, raceOpts, attrOpts, seasonOpts, yearOpts, annivOpts,
   } = useMemo(() => unitFilterOptions(units, loc), [units, loc]);
 
   const filtered = useMemo(() => {
@@ -170,6 +172,8 @@ export default function UnitList() {
       if (attrF.length && !(u.identity_tags || []).some((t) => attrF.includes(t))) return false;
       if (seasonF.length && !(u.genus && seasonF.includes(u.genus))) return false;
       if (yearF.length && !(u.release_year && yearF.includes(String(u.release_year)))) return false;
+      if (summonF.length && !inSummon(u, summonF)) return false;
+      if (annivF.length && !inAnniversary(u, annivF)) return false;
       if (traitF.length && !traitF.every((t) => hasTrait(u, t, bondQuest))) return false;
       if (sInfN != null && !(u.s_inf || []).includes(sInfN)) return false;
       if (aInfN != null && !(u.a_inf || []).includes(aInfN)) return false;
@@ -185,11 +189,11 @@ export default function UnitList() {
       (b.implementation_date || "").localeCompare(a.implementation_date || "") || b.id - a.id);
   }, [
     units, q, sInf, aInf, cls, showNpc, classFilter, tagFilter, stageId, rule,
-    rarityF, positionF, genderF, factionF, raceF, attrF, seasonF, yearF, traitF, bondQuest,
+    rarityF, positionF, genderF, factionF, raceF, attrF, seasonF, yearF, summonF, annivF, traitF, bondQuest,
   ]);
 
   const activeCount = rarityF.length + positionF.length + genderF.length + factionF.length
-    + raceF.length + attrF.length + seasonF.length + yearF.length + traitF.length
+    + raceF.length + attrF.length + seasonF.length + yearF.length + summonF.length + annivF.length + traitF.length
     + (cls ? 1 : 0) + (sInf ? 1 : 0) + (aInf ? 1 : 0);
   const activeParams = [...new Set(params.keys())].filter((k) => k !== "page" && params.get(k)).length;
   const resetAll = () => setParams(new URLSearchParams(), { replace: true });
@@ -249,13 +253,15 @@ export default function UnitList() {
         <CheckboxGroup title={L("Attribute", "属性")} options={attrOpts} selected={attrF} onToggle={(v) => toggleCsv("attr", attrF, v)} />
         <CheckboxGroup title={L("Season", "季節")} options={seasonOpts} selected={seasonF} onToggle={(v) => toggleCsv("season", seasonF, v)} />
         <CheckboxGroup title={L("Release Year", "実装年")} options={yearOpts} selected={yearF} onToggle={(v) => toggleCsv("year", yearF, v)} />
+        <CheckboxGroup title={L("Summon pool", "召喚")} options={summonOpts(L)} selected={summonF} onToggle={(v) => toggleCsv("summon", summonF, v)} />
+        <CheckboxGroup title={L("Anniversary selection ticket", "周年記念選択チケット")} options={annivLabels(annivOpts, L)} selected={annivF} onToggle={(v) => toggleCsv("anniv", annivF, v)} />
         <CheckboxGroup title={L("Traits", "特徴")} options={traitOpts(L)} selected={traitF} onToggle={(v) => toggleCsv("trait", traitF, v)} />
         {activeCount > 0 && (
           <button
             className="filter-clear-btn"
             onClick={() => {
               const next = new URLSearchParams(params);
-              ["cls", "sInf", "aInf", "rarity", "position", "gender", "faction", "race", "attr", "season", "year", "trait", "page"]
+              ["cls", "sInf", "aInf", "rarity", "position", "gender", "faction", "race", "attr", "season", "year", "summon", "anniv", "trait", "page"]
                 .forEach((k) => next.delete(k));
               setParams(next, { replace: true });
             }}

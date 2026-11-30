@@ -778,6 +778,8 @@ export interface UnitIndexEntry {
   crossover?: string;
   trade?: { item: string | null; item_id: string; shop: string; price: number }[];
   acquisition?: "gacha_paid" | "event";
+  anniversary?: string[];  // anniversary selection tickets listing the card ("13", "12.5", ...)
+  summon?: ("standard" | "empire" | "hero" | "seasonal" | "collab" | "paid")[];
   art_tiers?: number[];
   rarity: string;
   rarity_id: number;
