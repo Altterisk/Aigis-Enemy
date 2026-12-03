@@ -137,7 +137,8 @@ test("placement tab lists deployment-spot buffs from tokens and deployment-spot 
 
 test("on-hit debuffs visibly rank by duration instead of reduction", async ({ page }) => {
   await page.goto("/buffs?stat=DEF_DEBUFF");
-  const group = page.locator(".buff-group", { hasText: "Reduce enemy DEF on hit" });
+  const group = page.locator(".buff-group", { hasText: "On-hit DEF debuff" })
+    .filter({ hasNotText: "War God Blessing" });
   await expect(group).toContainText("Longest duration takes priority");
   await expect(group.locator(".buff-priority").first()).toContainText("priority:");
 });

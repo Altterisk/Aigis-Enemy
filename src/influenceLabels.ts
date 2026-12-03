@@ -1063,13 +1063,13 @@ export const INFLUENCE_LABELS: UnitInfluenceLabels = {
       "tpl": ""
     },
     "257": {
-      "name": "Increase ATK shared to parent unit",
+      "name": "Add ATK to parent unit",
       "verified": true,
       "note": "Official 親ユニットにステータス加算(攻撃力+); Shinno Akugorou's text confirms increased ATK contribution from the overlaid token to its parent/owner. add is the share change.",
       "tpl": "+{add}%"
     },
     "258": {
-      "name": "Increase DEF shared to parent unit",
+      "name": "Add DEF to parent unit",
       "verified": true,
       "note": "Official 親ユニットにステータス加算(防御力+); Shinno Akugorou's text confirms increased DEF contribution from the overlaid token to its parent/owner. add is the share change.",
       "tpl": "+{add}%"
@@ -1952,7 +1952,7 @@ export const INFLUENCE_LABELS: UnitInfluenceLabels = {
       "tpl": "-{p1} flat"
     },
     "82": {
-      "name": "Sortie HP Buff",
+      "name": "Sortie/deployment HP buff",
       "verified": true,
       "note": "sortie HP buff, stacks additively with each other; p1 = percent.",
       "tpl": "{p1}%"
@@ -1981,7 +1981,7 @@ export const INFLUENCE_LABELS: UnitInfluenceLabels = {
       "tpl": "+{p1}%"
     },
     "90": {
-      "name": "Reduce enemy DEF on hit",
+      "name": "On-hit DEF debuff",
       "verified": true,
       "note": "user-tested: p1 is percent reduction, p2 is duration by frame",
       "tpl": "-{p1}% for {p2f}"
@@ -2146,7 +2146,7 @@ export const INFLUENCE_LABELS: UnitInfluenceLabels = {
       "note": "user-tested: movement attack, check missile ID and atk mod in extra params"
     },
     "193": {
-      "name": "Nekomata-like MR debuff",
+      "name": "Nekomata MR debuff",
       "verified": true,
       "note": "user-tested: Nekomata-like mr debuff\np1 for enemy\np2 for ally\ncheck other nekomata debuff",
       "tpl": "-{p1}% (enemy)[[?p2:, -{p2}% (ally)]]"
@@ -2862,7 +2862,7 @@ export const INFLUENCE_LABELS: UnitInfluenceLabels = {
       "note": "user-tested: #305 but MR"
     },
     "195": {
-      "name": "Conqueror-like Flat DEF buff",
+      "name": "Conqueror-type DEF buff (flat)",
       "verified": true,
       "note": "p1 is the flat value.",
       "tpl": "+{p1} flat"
@@ -2944,7 +2944,7 @@ export const INFLUENCE_LABELS: UnitInfluenceLabels = {
       "note": "possibly synthesis limit (fodder unit) -- unconfirmed hypothesis."
     },
     "194": {
-      "name": "Conqueror-like flat ATK buff",
+      "name": "Conqueror-type ATK buff (flat)",
       "verified": true,
       "note": "same shape as 195 but flat ATK. p1 is the flat value.",
       "tpl": "+{p1} flat"
@@ -3294,8 +3294,8 @@ const CANONICAL_SKILL_NAMES: Record<string, string> = {
   "50": "Auto-use skill",
   "53": "Ground-only area attack",
   "57": "Counterattack when blocking (physical)",
-  "59": "Enemy MR reduction",
-  "60": "Enemy DEF reduction",
+  "59": "Reduce enemy MR",
+  "60": "Reduce enemy DEF",
   "64": "Restore HP based on ATK",
   "65": "Generate UP over time",
   "66": "Bonus damage against flying enemies",
@@ -3333,9 +3333,9 @@ const CANONICAL_SKILL_NAMES: Record<string, string> = {
   "203": "Maximum UP consumption",
   "204": "UP-consuming ATK buff",
   "205": "UP-consuming DEF buff",
-  "206": "UP-consumption-based MR buff",
-  "257": "Increase ATK shared to parent unit",
-  "258": "Increase DEF shared to parent unit",
+  "206": "UP-consuming MR buff",
+  "257": "Add ATK to parent unit",
+  "258": "Add DEF to parent unit",
   "263": "Gradual UP consumption",
   "264": "ATK buff during gradual UP consumption"
 };
@@ -3380,7 +3380,7 @@ const CANONICAL_ABILITY_NAMES: Record<string, string> = {
   "75": "Makai effect reduction",
   "76": "MR modifier (new)",
   "77": "Ally regeneration",
-  "82": "Sortie HP buff",
+  "82": "Sortie/deployment HP buff",
   "83": "Conditional ATK buff (invisible)",
   "84": "Conditional DEF buff (invisible)",
   "85": "Self damage reduction",
@@ -3435,11 +3435,11 @@ const CANONICAL_ABILITY_NAMES: Record<string, string> = {
   "178": "Deep-sea DEF modifier",
   "191": "Gradual ATK increase while not attacking",
   "192": "Allied ranged attacks prioritize blocked enemies",
-  "194": "Conqueror-like flat ATK buff",
-  "195": "Conqueror-like flat DEF buff",
+  "194": "Conqueror-type ATK buff (flat)",
+  "195": "Conqueror-type DEF buff (flat)",
   "196": "Conqueror-type MR buff (flat)",
-  "197": "Conqueror-type ATK buff",
-  "198": "Conqueror-type DEF buff",
+  "197": "Conqueror-type ATK buff (percent)",
+  "198": "Conqueror-type DEF buff (percent)",
   "199": "Conqueror-type MR buff (percent)",
   "200": "Grant barrier",
   "206": "Deploy alternative unit",
