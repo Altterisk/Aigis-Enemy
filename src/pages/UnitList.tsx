@@ -7,8 +7,8 @@ import { UnitImage } from "../components";
 import { CheckboxGroup, ChipSearch, EmptyState, FilterChip, FilterPanel, FilterRow, ListToolbar, Pager, SearchBox, UnitGrid } from "@altterisk/game-hub";
 import { useUiStore } from "../store";
 import type { BuffRow, Stage, UnitIndexEntry, UnitInfluenceLabel, TagMentions } from "../types";
-import { matchQuery, parseQuery } from "../query";
-import { isPlainQuery, queryNeeds, unitTermTest, unknownKeys } from "../unitQuery";
+import { compileQuery } from "@altterisk/game-hub";
+import { BUFF_FIELDS, TEXT_FIELDS, unitQuerySpec } from "../unitQuery";
 import { QueryHelp } from "../queryHelp";
 import { altName, gameName, rarityName, useHubLabels, useL, useLang } from "../i18n";
 import { baseRarity, genderOpts, annivLabels, hasTrait, inAnniversary, inSummon, positionOpts, summonOpts, traitOpts, unitFilterOptions, useBondQuestIds } from "../unitFilters";
@@ -82,12 +82,17 @@ export default function UnitList() {
   const summonF = csv("summon");
   const annivF = csv("anniv");
   const traitF = csv("trait");
-  const query = useMemo(() => parseQuery(q), [q]);
-  const needs = useMemo(() => queryNeeds(query), [query]);
-  const bondQuest = useBondQuestIds(traitF.includes("third_scene") || needs.bondQuest);
   // buff rows and search text load only once a query uses them
   const [buffs, setBuffs] = useState<Map<number, BuffRow[]> | null>(null);
   const [searchText, setSearchText] = useState<Record<string, string> | null>(null);
+  const bondQuest = useBondQuestIds(traitF.includes("third_scene") || /\bis[:=]\s*(bond|third)/i.test(q));
+  const query = useMemo(
+    () => compileQuery(q, unitQuerySpec({ loc, buffs, text: searchText, bondQuest })),
+    [q, loc, buffs, searchText, bondQuest, lang]);
+  const needs = useMemo(() => ({
+    buffs: BUFF_FIELDS.some((k) => query.fields.has(k)),
+    text: TEXT_FIELDS.some((k) => query.fields.has(k)),
+  }), [query]);
   useEffect(() => {
     if (needs.buffs && !buffs) {
       loadJSONFile<BuffRow[]>("buff_index").then((rows) => {
@@ -101,7 +106,6 @@ export default function UnitList() {
     }
   }, [needs, buffs, searchText]);
   const queryLoading = (needs.buffs && !buffs) || (needs.text && !searchText);
-  const badKeys = useMemo(() => unknownKeys(query), [query]);
 
   // sets one param; any filter/search change also resets pagination (an
   // old page number could be out of range otherwise). ?page= is 0-based.
@@ -174,11 +178,12 @@ export default function UnitList() {
 
   const filtered = useMemo(() => {
     if (!units) return [] as UnitIndexEntry[];
-    const hasQuery = q.trim() !== "";
-    const test = unitTermTest({ loc, buffs, text: searchText, bondQuest });
+    const hasQuery = query.label !== "";
+    // a plain-word query is a name search, which also finds NPC cards
+    const plainQuery = hasQuery && query.fields.size === 0;
     const sInfN = sInf ? Number(sInf) : null;
     const aInfN = aInf ? Number(aInf) : null;
-    const anyExplicit = Boolean((hasQuery && isPlainQuery(query)) || classFilter || tagFilter);
+    const anyExplicit = Boolean(plainQuery || classFilter || tagFilter);
     return units.filter((u) => {
       if (!showNpc && u.npc && !anyExplicit) return false;
       // the Prince and his title cards live on /prince
@@ -200,13 +205,13 @@ export default function UnitList() {
       if (traitF.length && !traitF.every((t) => hasTrait(u, t, bondQuest))) return false;
       if (sInfN != null && !(u.s_inf || []).includes(sInfN)) return false;
       if (aInfN != null && !(u.a_inf || []).includes(aInfN)) return false;
-      if (hasQuery && !matchQuery(query, u, test)) return false;
+      if (hasQuery && !query.test(u)) return false;
       return true;
     }).sort((a, b) =>
       // newest release first; a card can ship long after its id was assigned
       (b.implementation_date || "").localeCompare(a.implementation_date || "") || b.id - a.id);
   }, [
-    units, q, query, loc, buffs, searchText, sInf, aInf, cls, showNpc, classFilter, tagFilter, stageId, rule,
+    units, query, sInf, aInf, cls, showNpc, classFilter, tagFilter, stageId, rule,
     rarityF, positionF, genderF, factionF, raceF, attrF, seasonF, yearF, summonF, annivF, traitF, bondQuest,
   ]);
 
@@ -238,7 +243,7 @@ export default function UnitList() {
         />
       </div>
 
-      <QueryHelp unknown={badKeys} loading={queryLoading} onPick={(v) => setParam("q", v)} />
+      <QueryHelp label={query.label} keywords={query.fields.size > 0} errors={query.errors} loading={queryLoading} onPick={(v) => setParam("q", v)} />
 
       <FilterPanel open={showFilters} onToggle={() => setShowFilters(!showFilters)} activeCount={activeCount} phoneOnly={false} labels={hub.filters}>
         <FilterRow label={L("Class", "クラス")}>

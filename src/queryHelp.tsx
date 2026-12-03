@@ -1,4 +1,4 @@
-// Search syntax help for the unit list's query box, plus notes for unknown keywords.
+// Search syntax help for the unit list's query box, the query as it was read, and its errors.
 import { useL } from "./i18n";
 
 const ROWS: [string, string, string][] = [
@@ -16,21 +16,24 @@ const ROWS: [string, string, string][] = [
   ["skill:atk  ability:atk", "Only from skills / only abilities and class traits", "スキルのみ・アビリティのみ"],
   ["self:atk  team:atk", "Only on itself / only on other units", "自身のみ・味方のみ"],
   ["o:\"skill cooldown\"", "Skill / ability / class text contains (English or Japanese)", "スキル・アビリティ・クラス説明文に含む"],
-  ["-t:dragon  (a or b)", "\"-\" excludes, \"or\" and brackets combine; terms are joined by AND", "「-」で除外、「or」と括弧で組み合わせ"],
+  ["-t:dragon  (a or b)", "\"-\" excludes, \"or\" and brackets combine; terms are joined by AND. A keyword that can't be read is shown and ignored", "「-」で除外、「or」と括弧で組み合わせ。読めないキーワードは表示して無視します"],
 ];
 
 const EXAMPLES = ["buff:atk buff:cost year:2026", "r:black t:dragon -buff:makai", "team:atk>=20 c:dancer", "o:\"skill cooldown\" is:collab"];
 
-export function QueryHelp({ unknown, loading, onPick }: { unknown: string[]; loading: boolean; onPick: (q: string) => void }) {
+export function QueryHelp({ label, keywords, errors, loading, onPick }: {
+  label: string; keywords: boolean; errors: string[]; loading: boolean; onPick: (q: string) => void;
+}) {
   const L = useL();
   return (
     <div className="aigis-query-help">
       {loading && <span className="muted small">{L("Loading search data…", "検索データを読み込み中…")} </span>}
-      {unknown.length > 0 && (
-        <span className="aigis-query-warn small">
-          {L("Unknown keyword: {k} (matches nothing)", "不明なキーワード: {k} (一致なし)", { k: unknown.map((k) => `${k}:`).join(", ") })}
-        </span>
+      {label && keywords && (
+        <div className="muted small aigis-query-label">{L("Searching for:", "検索条件:")} {label}</div>
       )}
+      {errors.map((e) => (
+        <div key={e} className="aigis-query-warn small">{e} {L("(ignored)", "(無視しました)")}</div>
+      ))}
       <details>
         <summary className="muted small">{L("Search syntax", "検索構文")}</summary>
         <table className="grid aigis-query-table">

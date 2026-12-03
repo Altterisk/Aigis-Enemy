@@ -137,6 +137,18 @@ test("what's new popup shows for a visitor with site settings but no seen record
   await expect(page.getByRole("dialog")).toContainText("What's new");
 });
 
+test("quick search turns a keyword query into a unit list search", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox").or(page.getByRole("searchbox")).first().fill("buff:atk year:2026");
+  const first = page.getByRole("option").first();
+  await expect(first).toContainText("Units matching:");
+  await expect(first).toContainText("released");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/units\?q=buff%3Aatk(\+|%20)year%3A2026$/);
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile").first()).toBeVisible();
+});
+
 test("quick search finds an event by name and opens it on the stage page", async ({ page }) => {
   await page.goto("/units");
   await expect(page.locator(".hub-unit-grid .hub-unit-tile").first()).toBeVisible();

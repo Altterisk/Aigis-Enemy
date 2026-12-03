@@ -1,5 +1,6 @@
 // Quick search entries and link hover cards for the hub shell (SiteShell search, EntityPreview).
-import { PreviewCard, type SearchEntry } from "@altterisk/game-hub";
+import { PreviewCard, compileQuery, type SearchEntry } from "@altterisk/game-hub";
+import { unitQuerySpec } from "./unitQuery";
 import { loadJSONFile as loadJSON, spriteUrl, tagName, unitImageUrl, type EventInfoEntry } from "./data";
 import { RACE_LABELS, TAG_LABELS } from "./tagLabels";
 import { altName, gameName, getLang, rarityName } from "./i18n";
@@ -37,6 +38,18 @@ export async function searchEntries(pages: [string, string][]): Promise<SearchEn
     });
   }
   return out;
+}
+
+/** A typed unit query (one with keywords) as a first result that opens the unit list with it. */
+export function unitQuerySuggest(text: string): SearchEntry[] {
+  const c = compileQuery(text, unitQuerySpec({ loc: null, buffs: null, text: null, bondQuest: null }));
+  if (!c.fields.size) return [];
+  return [{
+    name: `${T("Units matching:", "ユニット検索:")} ${c.label}`,
+    alt: c.errors.length ? [c.errors.join(" ")] : undefined,
+    kind: T("Search", "検索"),
+    href: `/units?q=${encodeURIComponent(text)}`,
+  }];
 }
 
 type Preview = { kind: "unit"; u: UnitIndexEntry; cls: string; tags: string[] } | { kind: "enemy"; e: GlobalEnemy };

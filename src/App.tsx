@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { EntityPreview, SegmentedButtons, SiteShell, homeLink, routerLinks, type NavIconName } from "@altterisk/game-hub";
-import { loadPreview, previewKey, renderPreview, searchEntries } from "./hubExtras";
+import { loadPreview, previewKey, renderPreview, searchEntries, unitQuerySuggest } from "./hubExtras";
 import { LIST_META } from "./meta";
 import { usePageMeta } from "./usePageMeta";
 import { LANGS, hubLabels, setLang, useL, useLang, type Lang } from "./i18n";
@@ -56,7 +56,8 @@ export default function App() {
       search={{
         load: () => searchEntries(nav.map(([href, label]) => [href, label])),
         navigate,
-        labels: { button: L("Search", "検索"), placeholder: L("Search units and events…", "ユニット・イベントを検索…") },
+        suggest: unitQuerySuggest,
+        labels: { button: L("Search", "検索"), placeholder: L("Search units and events, or buff:atk year:2026…", "ユニット・イベント、または buff:atk year:2026 で検索…") },
       }}
       renderLink={routerLinks(Link, "to")}
       actions={<LanguagePicker />}

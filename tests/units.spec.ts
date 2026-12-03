@@ -49,9 +49,13 @@ test("query syntax combines effects, release year, negation and text search", as
   // skill / ability text, English or Japanese
   await page.goto("/units?q=" + encodeURIComponent('o:"Soul Step"'));
   await expect(tiles.filter({ hasText: "Marnie" }).first()).toBeVisible();
-  // an unknown keyword is reported
-  await page.goto("/units?q=foo:bar");
-  await expect(page.locator(".aigis-query-warn")).toContainText("foo:");
+  // the query as it was read
+  await page.goto("/units?q=" + encodeURIComponent("r:black year>=2026"));
+  await expect(page.locator(".aigis-query-label")).toContainText("rarity black and released");
+  // an unknown keyword is reported and ignored, not hiding everything
+  await page.goto("/units?q=" + encodeURIComponent("foo:bar t:dragon"));
+  await expect(page.locator(".aigis-query-warn")).toContainText("foo");
+  await expect(tiles.first()).toBeVisible();
 });
 
 test("unit detail loads directly by id", async ({ page }) => {
