@@ -1,8 +1,10 @@
 ﻿// The unit list's search keywords for game-hub's compileQuery.
 import {
-  QUERY_OP_LABEL, queryCompare, queryCompareText, splitQueryComparison,
-  type QueryFieldHandler, type QueryMessages, type QueryOp, type QuerySpec,
+  QUERY_MESSAGES_JA, QUERY_OP_LABEL, queryCompare, queryDateField, queryFlagField, queryNumberField, queryOptionField, queryOptions,
+  queryTextField, splitQueryComparison,
+  type QueryFieldHandler, type QueryFlag, type QueryMessages, type QueryOp, type QueryOption, type QuerySpec,
 } from "@altterisk/game-hub";
+import { textMatch } from "@altterisk/game-hub/filters";
 import { buffAmount } from "./buffValue";
 import { baseRarity, hasTrait } from "./unitFilters";
 import { getLang } from "./i18n";
@@ -51,29 +53,32 @@ const TRAIT_ALIAS: Record<string, string> = { collab: "crossover", noaw2: "no_aw
 export const BUFF_FIELDS = ["buff", "b", "skill", "ability", "self", "team"];
 export const TEXT_FIELDS = ["o", "text"];
 
-export const queryMessages = (): Partial<QueryMessages> => (getLang() === "ja" ? {
-  unclosedQuote: "引用符が閉じていません。",
-  unclosedBracket: "括弧が閉じていません。",
-  strayBracket: "閉じ括弧に対応する開き括弧がありません。",
-  unknownField: (f, raw) => `不明なキーワード「${f}」(${raw})`,
-  fieldError: (raw, m) => `${raw}: ${m}`,
-  and: "かつ", or: "または", not: "以外",
-} : {});
+export const queryMessages = (): Partial<QueryMessages> => (getLang() === "ja" ? QUERY_MESSAGES_JA : {});
 
-const num = (v: string) => (v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
-
-function numberField(name: [string, string], get: (u: UnitIndexEntry) => number | null | undefined): QueryFieldHandler<UnitIndexEntry> {
-  return (o, v) => {
-    const n = num(v);
-    if (n == null) return T("needs a number", "数値が必要です");
-    return { test: (u) => { const x = get(u); return x != null && queryCompare(o, x, n); }, label: `${T(...name)} ${op(o)}${n}` };
-  };
-}
-
-export function unitQuerySpec(data: UnitQueryData): QuerySpec<UnitIndexEntry> {
+export function unitQuerySpec(units: readonly UnitIndexEntry[], data: UnitQueryData): QuerySpec<UnitIndexEntry> {
   const loc = data.loc;
-  const nameHay = (u: UnitIndexEntry) =>
-    [String(u.id), u.name || "", u.name_en || "", u.class || "", (u.class && loc?.classes[u.class]) || ""].join(" ").toLowerCase();
+  const ja = getLang() === "ja";
+  const once = <X,>(f: () => X) => { let v: X | undefined; return () => (v ??= f()); };
+  const present = (f: (u: UnitIndexEntry) => readonly (string | null | undefined)[] | undefined) =>
+    [...new Set(units.flatMap((u) => f(u) ?? []).filter((v): v is string => !!v))].sort();
+  // a JP name and its English one both answer; shown in the page's language
+  const named = (values: string[], en: (v: string) => string | undefined): QueryOption[] => values.map((v) => {
+    const e = en(v);
+    return { value: v, label: ja ? v : e ?? v, names: e ? [v, e] : [v] };
+  });
+  const classes = once(() => named(present((u) => u.class_names), (c) => loc?.classes[c]));
+  const tags = once(() => named(present((u) => u.tags), (t) => loc?.tags[t] ?? loc?.races[t]));
+  const genders = (): QueryOption[] => [
+    { value: "female", label: T("female", "女性"), names: ["female", "女性"] },
+    { value: "male", label: T("male", "男性"), names: ["male", "男性"] },
+  ];
+  const pools = queryOptions(["standard", "empire", "hero", "seasonal", "collab", "paid", "event", "gacha"]);
+  pools[pools.length - 1].names = ["gacha", "summon"];
+  const poolsOf = (u: UnitIndexEntry): string[] => [
+    ...((u.summon || []) as string[]),
+    ...(u.acquisition === "event" ? ["event"] : u.acquisition === "gacha_paid" ? ["gacha"] : []),
+  ];
+  const nameHay = (u: UnitIndexEntry) => [u.id, u.name, u.name_en, u.class, u.class && loc?.classes[u.class]];
 
   const rarity: QueryFieldHandler<UnitIndexEntry> = (o, v) => {
     const want = RARITY_ALIAS[v.toLowerCase()] ?? v.toLowerCase();
@@ -88,19 +93,7 @@ export function unitQuerySpec(data: UnitQueryData): QuerySpec<UnitIndexEntry> {
       },
     };
   };
-  const cls: QueryFieldHandler<UnitIndexEntry> = (o, v) => {
-    const w = v.toLowerCase();
-    const hit = (s?: string | null) => !!s && (o === "=" ? s.toLowerCase() === w : s.toLowerCase().includes(w));
-    return { label: `${T("class", "クラス")} ${v}`, test: (u) => (u.class_names || []).some((c) => hit(c) || hit(loc?.classes[c])) !== (o === "!=") };
-  };
-  const tag: QueryFieldHandler<UnitIndexEntry> = (o, v) => {
-    const w = v.toLowerCase();
-    return {
-      label: `${T("tag", "タグ")} ${v}`,
-      test: (u) => (u.tags || []).some((t) => [t, loc?.tags[t], loc?.races[t]].some((l) => !!l && (o === "=" ? l.toLowerCase() === w : l.toLowerCase().startsWith(w)))) !== (o === "!="),
-    };
-  };
-  const year = numberField(["released", "実装年"], (u) => u.release_year);
+  const year = queryNumberField(T("released", "実装年"), (u: UnitIndexEntry) => u.release_year);
   const buff = (key: string): QueryFieldHandler<UnitIndexEntry> => (_o, v) => {
     const { name, op: bop, num: n } = splitQueryComparison(v);
     const stat = statOf(name);
@@ -119,55 +112,40 @@ export function unitQuerySpec(data: UnitQueryData): QuerySpec<UnitIndexEntry> {
       }),
     };
   };
-  const text: QueryFieldHandler<UnitIndexEntry> = (_o, v) => {
-    const w = v.toLowerCase();
-    return { label: `${T("text", "説明文")} "${v}"`, test: (u) => (data.text?.[String(u.id)] || "").toLowerCase().includes(w) };
+  // is:hero, is:collab, is:aw2 ...
+  const flags: Record<string, QueryFlag<UnitIndexEntry>> = {
+    npc: { label: "npc", test: (u) => !!u.npc },
+    aw2: { label: "aw2", test: (u) => !!u.aw2_branches },
   };
+  // shown by the short word people type (collab, bond) rather than the trait's own name
+  const short = (t: string) => Object.keys(TRAIT_ALIAS).find((a) => TRAIT_ALIAS[a] === t) ?? t;
+  for (const t of TRAITS) flags[t] = { label: short(t), test: (u) => hasTrait(u, t, data.bondQuest) };
 
   const fields: Record<string, QueryFieldHandler<UnitIndexEntry>> = {
-    r: rarity, rarity,
-    c: cls, class: cls,
-    t: tag, tag,
-    pos: (o, v) => ({ label: `${T("position", "配置")} ${v}`, test: (u) => (u.position === v.toLowerCase()) !== (o === "!=") }),
-    g: (o, v) => {
-      const g = v.toLowerCase().startsWith("f") ? "female" : v.toLowerCase().startsWith("m") ? "male" : null;
-      if (!g) return T("female or male", "female か male");
-      return { label: g === "female" ? T("female", "女性") : T("male", "男性"), test: (u) => (String(u.gender ?? "").toLowerCase() === g) !== (o === "!=") };
-    },
-    year, y: year,
-    date: (o, v) => ({
-      label: `${T("released", "実装日")} ${op(o)}${v}`,
-      test: (u) => !!u.implementation_date && (o === ":" ? u.implementation_date.startsWith(v) : queryCompareText(o, u.implementation_date.slice(0, v.length), v)),
-    }),
-    id: numberField(["id", "ID"], (u) => u.id),
-    cost: numberField(["cost", "コスト"], (u) => u.cost_min),
-    hp: numberField(["HP", "HP"], (u) => u.hp),
-    atk: numberField(["ATK", "攻撃"], (u) => u.atk),
-    def: numberField(["DEF", "防御"], (u) => u.def),
-    get: (o, v) => {
-      const w = v.toLowerCase();
-      const test = (u: UnitIndexEntry) => ((u.summon || []) as string[]).includes(w)
-        || (w === "event" && u.acquisition === "event") || ((w === "gacha" || w === "summon") && u.acquisition === "gacha_paid");
-      return { label: `${T("obtained", "入手")} ${v}`, test: (u) => test(u) !== (o === "!=") };
-    },
-    is: (o, v) => {
-      const w = v.toLowerCase();
-      const trait = TRAIT_ALIAS[w] ?? w;
-      if (w !== "npc" && w !== "aw2" && !TRAITS.has(trait)) return T("unknown trait", "不明な特徴");
-      const test = (u: UnitIndexEntry) => (w === "npc" ? !!u.npc : w === "aw2" ? !!u.aw2_branches : hasTrait(u, trait, data.bondQuest));
-      return { label: v, test: (u) => test(u) !== (o === "!=") };
-    },
-    o: text, text,
+    r: rarity,
+    c: queryOptionField(T("class", "クラス"), classes, (u) => u.class_names || []),
+    t: queryOptionField(T("tag", "タグ"), tags, (u) => u.tags || []),
+    pos: queryOptionField(T("position", "配置"), () => queryOptions(["melee", "ranged", "omni", "anywhere"]), (u) => (u.position ? [u.position] : [])),
+    g: queryOptionField(T("gender", "性別"), genders, (u) => [String(u.gender ?? "").toLowerCase()]),
+    year,
+    date: queryDateField(T("released", "実装日"), (u) => u.implementation_date),
+    id: queryNumberField("ID", (u) => u.id),
+    cost: queryNumberField(T("cost", "コスト"), (u) => u.cost_min),
+    hp: queryNumberField("HP", (u) => u.hp),
+    atk: queryNumberField(T("ATK", "攻撃"), (u) => u.atk),
+    def: queryNumberField(T("DEF", "防御"), (u) => u.def),
+    get: queryOptionField(T("obtained", "入手"), () => pools, poolsOf),
+    is: queryFlagField(flags, TRAIT_ALIAS),
+    o: queryTextField(T("text", "説明文"), (u) => [data.text?.[String(u.id)]]),
+    name: queryTextField(T("name", "名前"), nameHay),
   };
   for (const k of BUFF_FIELDS) fields[k] = buff(k);
-  fields.pool = fields.get;
-  fields.position = fields.pos;
-  fields.gender = fields.g;
-  fields.n = fields.name = (_o, v) => ({ label: `"${v}"`, test: (u) => nameHay(u).includes(v.toLowerCase()) });
 
   return {
     fields,
-    text: (v) => ({ label: `"${v}"`, test: (u) => nameHay(u).includes(v.toLowerCase()) }),
+    // longer spellings
+    aliases: { rarity: "r", class: "c", tag: "t", y: "year", pool: "get", position: "pos", gender: "g", text: "o", n: "name" },
+    text: (v) => ({ label: `"${v}"`, test: (u) => textMatch(v, nameHay(u)) }),
     messages: queryMessages(),
   };
 }

@@ -1,5 +1,5 @@
 // Quick search entries and link hover cards for the hub shell (SiteShell search, EntityPreview).
-import { PreviewCard, compileQuery, type SearchEntry } from "@altterisk/game-hub";
+import { PreviewCard, compileQuery, querySuggest, type SearchEntry } from "@altterisk/game-hub";
 import { BUFF_FIELDS, TEXT_FIELDS, unitQuerySpec } from "./unitQuery";
 import { loadJSONFile as loadJSON, spriteUrl, tagName, unitImageUrl, type EventInfoEntry } from "./data";
 import { RACE_LABELS, TAG_LABELS } from "./tagLabels";
@@ -57,36 +57,42 @@ const loadLoc = () => loadJSON<Localisation>("localisation")
 
 const SUGGEST_UNITS = 30;
 
+type QueryData = { loc: Localisation | null; buffs: Map<number, BuffRow[]> | null; text: Record<string, string> | null; bondQuest: Set<number> | null };
+
 /**
  * A typed unit query (one with keywords): the units it matches, newest first, as quick-search
  * results, after one entry that opens the whole list on the unit page.
  */
-export async function unitQuerySuggest(text: string): Promise<SearchEntry[]> {
-  const probe = compileQuery(text, unitQuerySpec({ loc: null, buffs: null, text: null, bondQuest: null }));
-  if (!probe.fields.size) return [];
-  const has = (keys: string[]) => keys.some((k) => probe.fields.has(k));
-  const [us, loc, buffs, txt, bond] = await Promise.all([
-    units(), loadLoc(),
-    has(BUFF_FIELDS) ? loadBuffs() : null,
-    has(TEXT_FIELDS) ? loadText() : null,
-    /\bis[:=]\s*(bond|third)/i.test(text) ? loadBond() : null,
-  ]);
-  const q = compileQuery(text, unitQuerySpec({ loc, buffs, text: txt, bondQuest: bond }));
-  const hits = us.filter((u) => !u.npc && !u.prince && q.test(u))
-    .sort((a, b) => (b.implementation_date || "").localeCompare(a.implementation_date || "") || b.id - a.id);
-  const all: SearchEntry = {
-    name: `${T(hits.length === 1 ? "1 unit:" : "All {n} units:", "全{n}ユニット:").replace("{n}", hits.length.toLocaleString())} ${q.label}`,
-    alt: q.errors.length ? [q.errors.join(" ")] : undefined,
-    kind: T("Unit list", "一覧"),
-    href: `/units?q=${encodeURIComponent(text)}`,
-  };
-  return [all, ...hits.slice(0, SUGGEST_UNITS).map((u) => ({
-    name: gameName(u.name_en, u.name) || `#${u.id}`,
-    alt: [altName(u.name_en, u.name)].filter(Boolean),
-    kind: T("Unit", "ユニット"),
-    href: `/units/${u.id}`,
-    icon: unitImageUrl("icon", u.id),
-  }))];
+export function unitQuerySuggest(text: string): Promise<SearchEntry[]> {
+  return querySuggest<UnitIndexEntry, QueryData>(text, {
+    items: units,
+    compile: (q, all, d) => compileQuery(q, unitQuerySpec(all, d ?? { loc: null, buffs: null, text: null, bondQuest: null })),
+    load: async (probe) => {
+      const has = (keys: string[]) => keys.some((k) => probe.fields.has(k));
+      const [loc, buffs, txt, bond] = await Promise.all([
+        loadLoc(),
+        has(BUFF_FIELDS) ? loadBuffs() : null,
+        has(TEXT_FIELDS) ? loadText() : null,
+        /is[:=]\s*(bond|third)/i.test(text) ? loadBond() : null,
+      ]);
+      return { loc, buffs, text: txt, bondQuest: bond };
+    },
+    include: (u) => !u.npc && !u.prince,
+    sort: (a, b) => (b.implementation_date || "").localeCompare(a.implementation_date || "") || b.id - a.id,
+    limit: SUGGEST_UNITS,
+    list: (n, label) => ({
+      name: `${T(n === 1 ? "1 unit:" : "All {n} units:", "全{n}ユニット:").replace("{n}", n.toLocaleString())} ${label}`,
+      kind: T("Unit list", "一覧"),
+      href: `/units?q=${encodeURIComponent(text)}`,
+    }),
+    entry: (u) => ({
+      name: gameName(u.name_en, u.name) || `#${u.id}`,
+      alt: [altName(u.name_en, u.name)].filter(Boolean),
+      kind: T("Unit", "ユニット"),
+      href: `/units/${u.id}`,
+      icon: unitImageUrl("icon", u.id),
+    }),
+  });
 }
 
 type Preview = { kind: "unit"; u: UnitIndexEntry; cls: string; tags: string[] } | { kind: "enemy"; e: GlobalEnemy };

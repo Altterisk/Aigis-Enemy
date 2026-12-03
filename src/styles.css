@@ -2520,7 +2520,3 @@ main:has(.dps-page) { max-width: 1480px; }
 .aigis-buff-keynote{color:var(--hub-text-muted)}
 
 /* unit list: query syntax help under the search box */
-.aigis-query-help{margin:4px 0 8px}
-.aigis-query-help code{white-space:nowrap}
-.aigis-query-table td{vertical-align:top;padding:2px 8px}
-.aigis-query-warn{color:var(--hub-danger);margin-right:8px}

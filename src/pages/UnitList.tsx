@@ -87,8 +87,8 @@ export default function UnitList() {
   const [searchText, setSearchText] = useState<Record<string, string> | null>(null);
   const bondQuest = useBondQuestIds(traitF.includes("third_scene") || /\bis[:=]\s*(bond|third)/i.test(q));
   const query = useMemo(
-    () => compileQuery(q, unitQuerySpec({ loc, buffs, text: searchText, bondQuest })),
-    [q, loc, buffs, searchText, bondQuest, lang]);
+    () => compileQuery(q, unitQuerySpec(units || [], { loc, buffs, text: searchText, bondQuest })),
+    [q, units, loc, buffs, searchText, bondQuest, lang]);
   const needs = useMemo(() => ({
     buffs: BUFF_FIELDS.some((k) => query.fields.has(k)),
     text: TEXT_FIELDS.some((k) => query.fields.has(k)),
@@ -243,7 +243,7 @@ export default function UnitList() {
         />
       </div>
 
-      <QueryHelp label={query.label} keywords={query.fields.size > 0} errors={query.errors} loading={queryLoading} onPick={(v) => setParam("q", v)} />
+      <QueryHelp query={query} loading={queryLoading} onPick={(v) => setParam("q", v)} />
 
       <FilterPanel open={showFilters} onToggle={() => setShowFilters(!showFilters)} activeCount={activeCount} phoneOnly={false} labels={hub.filters}>
         <FilterRow label={L("Class", "クラス")}>

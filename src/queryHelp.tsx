@@ -1,4 +1,5 @@
 // Search syntax help for the unit list's query box, the query as it was read, and its errors.
+import { QueryStatus, QuerySyntax, type QueryReading } from "@altterisk/game-hub";
 import { useL } from "./i18n";
 
 const ROWS: [string, string, string][] = [
@@ -21,35 +22,14 @@ const ROWS: [string, string, string][] = [
 
 const EXAMPLES = ["buff:atk buff:cost year:2026", "r:black t:dragon -buff:makai", "team:atk>=20 c:dancer", "o:\"skill cooldown\" is:collab"];
 
-export function QueryHelp({ label, keywords, errors, loading, onPick }: {
-  label: string; keywords: boolean; errors: string[]; loading: boolean; onPick: (q: string) => void;
-}) {
+export function QueryHelp({ query, loading, onPick }: { query: QueryReading; loading: boolean; onPick: (q: string) => void }) {
   const L = useL();
   return (
-    <div className="aigis-query-help">
-      {loading && <span className="muted small">{L("Loading search data…", "検索データを読み込み中…")} </span>}
-      {label && keywords && (
-        <div className="muted small aigis-query-label">{L("Searching for:", "検索条件:")} {label}</div>
-      )}
-      {errors.map((e) => (
-        <div key={e} className="aigis-query-warn small">{e} {L("(ignored)", "(無視しました)")}</div>
-      ))}
-      <details>
-        <summary className="muted small">{L("Search syntax", "検索構文")}</summary>
-        <table className="grid aigis-query-table">
-          <tbody>
-            {ROWS.map(([code, en, ja]) => (
-              <tr key={code}><td><code>{code}</code></td><td>{L(en, ja)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="small">
-          {L("Examples:", "例:")}{" "}
-          {EXAMPLES.map((e) => (
-            <button key={e} type="button" className="hub-btn hub-btn--sm hub-btn--ghost" onClick={() => onPick(e)}><code>{e}</code></button>
-          ))}
-        </p>
-      </details>
-    </div>
+    <>
+      <QueryStatus query={query} loading={loading}
+        labels={{ searchingFor: L("Searching for:", "検索条件:"), ignored: L("(ignored)", "(無視しました)"), loading: L("Loading search data…", "検索データを読み込み中…") }} />
+      <QuerySyntax rows={ROWS.map(([code, en, ja]) => ({ code, text: L(en, ja) }))} examples={EXAMPLES} onPick={onPick}
+        labels={{ summary: L("Search syntax", "検索構文"), examples: L("Examples:", "例:") }} />
+    </>
   );
 }
