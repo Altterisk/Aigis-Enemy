@@ -141,9 +141,11 @@ test("quick search turns a keyword query into a unit list search", async ({ page
   await page.goto("/");
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox").or(page.getByRole("searchbox")).first().fill("buff:atk year:2026");
+  // the matching units are listed in the popup, after an entry for the whole list
   const first = page.getByRole("option").first();
-  await expect(first).toContainText("Units matching:");
+  await expect(first).toContainText(/All \d+ units:/, { timeout: 30_000 });
   await expect(first).toContainText("released");
+  await expect(page.getByRole("option").filter({ hasText: "Safrea" })).toHaveCount(1);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/units\?q=buff%3Aatk(\+|%20)year%3A2026$/);
   await expect(page.locator(".hub-unit-grid .hub-unit-tile").first()).toBeVisible();

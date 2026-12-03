@@ -39,8 +39,8 @@ export const RELEASES: Release[] = [
         ja: "広い画面ではセクションを左のサイドバーに表示（ホーム・データベース・ツール・サイト）。アイコンのみに折りたためます。クイック検索（Ctrl+K または /）でユニット・イベント・ページを英語名・日本語名で検索（イベントは全ステージを表示）。ユニットや敵のリンクにカーソルを合わせると主な情報をカードで表示するため、ユニット一覧はアイコンと名前のみの表示になりました。",
       } },
       { kind: "feature", text: {
-        en: "Units: the search box takes search keywords, e.g. buff:atk buff:cost year:2026 for units that raise ATK and cut deploy cost released in 2026. Rarity, class, tag, release date, summon pool, stats, effects and their amounts (buff:atk>=20), skill and ability text (o:\"...\"), with - to exclude and or / brackets to combine. \"Search syntax\" under the box lists every keyword, and the site search (Ctrl+K) opens the same search.",
-        ja: "ユニット一覧: 検索欄でキーワード検索ができるようになりました（例: buff:atk buff:cost year:2026 で、攻撃力上昇とコスト減少を持つ2026年実装のユニット）。レア度・クラス・タグ・実装日・召喚対象・ステータス・効果と効果量（buff:atk>=20）・スキル/アビリティの説明文（o:\"...\"）に対応し、「-」で除外、or と括弧で組み合わせられます。検索欄の下の「検索構文」に一覧があり、サイト内検索 (Ctrl+K) からも同じ検索を開けます。",
+        en: "Units: the search box takes search keywords, e.g. buff:atk buff:cost year:2026 for units that raise ATK and cut deploy cost released in 2026. Rarity, class, tag, release date, summon pool, stats, effects and their amounts (buff:atk>=20), skill and ability text (o:\"...\"), with - to exclude and or / brackets to combine. \"Search syntax\" under the box lists every keyword, and the site search (Ctrl+K) lists the matching units right in its popup.",
+        ja: "ユニット一覧: 検索欄でキーワード検索ができるようになりました（例: buff:atk buff:cost year:2026 で、攻撃力上昇とコスト減少を持つ2026年実装のユニット）。レア度・クラス・タグ・実装日・召喚対象・ステータス・効果と効果量（buff:atk>=20）・スキル/アビリティの説明文（o:\"...\"）に対応し、「-」で除外、or と括弧で組み合わせられます。検索欄の下の「検索構文」に一覧があり、サイト内検索 (Ctrl+K) のポップアップにも一致するユニットを表示します。",
       } },
       { kind: "feature", text: {
         en: "Buffs and unit pages show each ability buff's stack key: the same effect with the same key does not stack, different keys do. Each buff type on the Buffs page says whether most of its units share a key.",

@@ -1,10 +1,10 @@
 // Quick search entries and link hover cards for the hub shell (SiteShell search, EntityPreview).
 import { PreviewCard, compileQuery, type SearchEntry } from "@altterisk/game-hub";
-import { unitQuerySpec } from "./unitQuery";
+import { BUFF_FIELDS, TEXT_FIELDS, unitQuerySpec } from "./unitQuery";
 import { loadJSONFile as loadJSON, spriteUrl, tagName, unitImageUrl, type EventInfoEntry } from "./data";
 import { RACE_LABELS, TAG_LABELS } from "./tagLabels";
 import { altName, gameName, getLang, rarityName } from "./i18n";
-import type { GlobalEnemy, Localisation, StageIndexEntry, UnitIndexEntry } from "./types";
+import type { BuffRow, GlobalEnemy, Localisation, StageIndexEntry, UnitIndexEntry } from "./types";
 
 const units = () => loadJSON<UnitIndexEntry[]>("units");
 const enemies = () => loadJSON<GlobalEnemy[]>("enemies");
@@ -40,16 +40,53 @@ export async function searchEntries(pages: [string, string][]): Promise<SearchEn
   return out;
 }
 
-/** A typed unit query (one with keywords) as a first result that opens the unit list with it. */
-export function unitQuerySuggest(text: string): SearchEntry[] {
-  const c = compileQuery(text, unitQuerySpec({ loc: null, buffs: null, text: null, bondQuest: null }));
-  if (!c.fields.size) return [];
-  return [{
-    name: `${T("Units matching:", "ユニット検索:")} ${c.label}`,
-    alt: c.errors.length ? [c.errors.join(" ")] : undefined,
-    kind: T("Search", "検索"),
+// data a unit query may need, each loaded once
+let buffIndex: Promise<Map<number, BuffRow[]>> | null = null;
+const loadBuffs = () => (buffIndex ??= loadJSON<BuffRow[]>("buff_index").then((rows) => {
+  const m = new Map<number, BuffRow[]>();
+  rows.forEach((r) => { const l = m.get(r.u); if (l) l.push(r); else m.set(r.u, [r]); });
+  return m;
+}).catch(() => new Map()));
+let searchText: Promise<Record<string, string>> | null = null;
+const loadText = () => (searchText ??= loadJSON<Record<string, string>>("search_text").catch(() => ({})));
+let bondIds: Promise<Set<number>> | null = null;
+const loadBond = () => (bondIds ??= loadJSON<number[]>("bond_quest_ids").then((l) => new Set(l)).catch(() => new Set<number>()));
+const loadLoc = () => loadJSON<Localisation>("localisation")
+  .then((l) => ({ ...l, races: { ...l.races, ...RACE_LABELS }, tags: { ...l.tags, ...TAG_LABELS } }))
+  .catch(() => null);
+
+const SUGGEST_UNITS = 30;
+
+/**
+ * A typed unit query (one with keywords): the units it matches, newest first, as quick-search
+ * results, after one entry that opens the whole list on the unit page.
+ */
+export async function unitQuerySuggest(text: string): Promise<SearchEntry[]> {
+  const probe = compileQuery(text, unitQuerySpec({ loc: null, buffs: null, text: null, bondQuest: null }));
+  if (!probe.fields.size) return [];
+  const has = (keys: string[]) => keys.some((k) => probe.fields.has(k));
+  const [us, loc, buffs, txt, bond] = await Promise.all([
+    units(), loadLoc(),
+    has(BUFF_FIELDS) ? loadBuffs() : null,
+    has(TEXT_FIELDS) ? loadText() : null,
+    /\bis[:=]\s*(bond|third)/i.test(text) ? loadBond() : null,
+  ]);
+  const q = compileQuery(text, unitQuerySpec({ loc, buffs, text: txt, bondQuest: bond }));
+  const hits = us.filter((u) => !u.npc && !u.prince && q.test(u))
+    .sort((a, b) => (b.implementation_date || "").localeCompare(a.implementation_date || "") || b.id - a.id);
+  const all: SearchEntry = {
+    name: `${T(hits.length === 1 ? "1 unit:" : "All {n} units:", "全{n}ユニット:").replace("{n}", hits.length.toLocaleString())} ${q.label}`,
+    alt: q.errors.length ? [q.errors.join(" ")] : undefined,
+    kind: T("Unit list", "一覧"),
     href: `/units?q=${encodeURIComponent(text)}`,
-  }];
+  };
+  return [all, ...hits.slice(0, SUGGEST_UNITS).map((u) => ({
+    name: gameName(u.name_en, u.name) || `#${u.id}`,
+    alt: [altName(u.name_en, u.name)].filter(Boolean),
+    kind: T("Unit", "ユニット"),
+    href: `/units/${u.id}`,
+    icon: unitImageUrl("icon", u.id),
+  }))];
 }
 
 type Preview = { kind: "unit"; u: UnitIndexEntry; cls: string; tags: string[] } | { kind: "enemy"; e: GlobalEnemy };
