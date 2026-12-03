@@ -29,7 +29,7 @@ export const RELEASES: Release[] = [
     date: "2026-12-03",
     title: { en: "New home page, side navigation, quick search and hover cards", ja: "新しいホーム・サイドナビ・クイック検索・ホバーカード" },
     entries: [
-      { kind: "unit", units: [2960, 2961, 2962] },
+      { kind: "unit", units: [2960, 2961, 2962, 2963] },
       { kind: "feature", text: {
         en: "Home: a new header with game art and the newest rate-up unit, and every section as a card with its own picture (the current events, banners and featured units).",
         ja: "ホーム: ゲームの背景と最新ピックアップユニットを使った新しいヘッダー。各セクションを、開催中のイベント・バナー・注目ユニットの画像付きカードで表示。",
