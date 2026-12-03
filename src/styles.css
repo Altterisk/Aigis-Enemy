@@ -1,4 +1,4 @@
-/* Site variables are aliases of the shared game-hub tokens (hub.css). */
+﻿/* Site variables are aliases of the shared game-hub tokens (hub.css). */
 :root {
   --bg: var(--hub-bg);
   --panel: var(--hub-surface);
@@ -2518,3 +2518,9 @@ main:has(.dps-page) { max-width: 1480px; }
 /* /buffs: ability stack key (4th param) per row and per type */
 .aigis-buff-key{display:block;color:var(--hub-text-muted);font-size:11px;font-weight:500;white-space:nowrap}
 .aigis-buff-keynote{color:var(--hub-text-muted)}
+
+/* unit list: query syntax help under the search box */
+.aigis-query-help{margin:4px 0 8px}
+.aigis-query-help code{white-space:nowrap}
+.aigis-query-table td{vertical-align:top;padding:2px 8px}
+.aigis-query-warn{color:var(--hub-danger);margin-right:8px}

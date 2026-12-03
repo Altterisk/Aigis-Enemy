@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useUnits, useUnitInfluenceLabels, useLocalisation, useEventInfo, loadJSONFile, tagName } from "../data";
 import { canDeploy, deployExpression } from "../deployRule";
@@ -6,7 +6,10 @@ import { UnitIndexTile } from "../unitTile";
 import { UnitImage } from "../components";
 import { CheckboxGroup, ChipSearch, EmptyState, FilterChip, FilterPanel, FilterRow, ListToolbar, Pager, SearchBox, UnitGrid } from "@altterisk/game-hub";
 import { useUiStore } from "../store";
-import type { Stage, UnitIndexEntry, UnitInfluenceLabel, TagMentions } from "../types";
+import type { BuffRow, Stage, UnitIndexEntry, UnitInfluenceLabel, TagMentions } from "../types";
+import { matchQuery, parseQuery } from "../query";
+import { isPlainQuery, queryNeeds, unitTermTest, unknownKeys } from "../unitQuery";
+import { QueryHelp } from "../queryHelp";
 import { altName, gameName, rarityName, useHubLabels, useL, useLang } from "../i18n";
 import { baseRarity, genderOpts, annivLabels, hasTrait, inAnniversary, inSummon, positionOpts, summonOpts, traitOpts, unitFilterOptions, useBondQuestIds } from "../unitFilters";
 
@@ -79,7 +82,26 @@ export default function UnitList() {
   const summonF = csv("summon");
   const annivF = csv("anniv");
   const traitF = csv("trait");
-  const bondQuest = useBondQuestIds(traitF.includes("third_scene"));
+  const query = useMemo(() => parseQuery(q), [q]);
+  const needs = useMemo(() => queryNeeds(query), [query]);
+  const bondQuest = useBondQuestIds(traitF.includes("third_scene") || needs.bondQuest);
+  // buff rows and search text load only once a query uses them
+  const [buffs, setBuffs] = useState<Map<number, BuffRow[]> | null>(null);
+  const [searchText, setSearchText] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    if (needs.buffs && !buffs) {
+      loadJSONFile<BuffRow[]>("buff_index").then((rows) => {
+        const m = new Map<number, BuffRow[]>();
+        rows.forEach((r) => { const l = m.get(r.u); if (l) l.push(r); else m.set(r.u, [r]); });
+        setBuffs(m);
+      }).catch(() => setBuffs(new Map()));
+    }
+    if (needs.text && !searchText) {
+      loadJSONFile<Record<string, string>>("search_text").then(setSearchText).catch(() => setSearchText({}));
+    }
+  }, [needs, buffs, searchText]);
+  const queryLoading = (needs.buffs && !buffs) || (needs.text && !searchText);
+  const badKeys = useMemo(() => unknownKeys(query), [query]);
 
   // sets one param; any filter/search change also resets pagination (an
   // old page number could be out of range otherwise). ?page= is 0-based.
@@ -152,10 +174,11 @@ export default function UnitList() {
 
   const filtered = useMemo(() => {
     if (!units) return [] as UnitIndexEntry[];
-    const term = q.trim().toLowerCase();
+    const hasQuery = q.trim() !== "";
+    const test = unitTermTest({ loc, buffs, text: searchText, bondQuest });
     const sInfN = sInf ? Number(sInf) : null;
     const aInfN = aInf ? Number(aInf) : null;
-    const anyExplicit = Boolean(term || classFilter || tagFilter);
+    const anyExplicit = Boolean((hasQuery && isPlainQuery(query)) || classFilter || tagFilter);
     return units.filter((u) => {
       if (!showNpc && u.npc && !anyExplicit) return false;
       // the Prince and his title cards live on /prince
@@ -177,18 +200,13 @@ export default function UnitList() {
       if (traitF.length && !traitF.every((t) => hasTrait(u, t, bondQuest))) return false;
       if (sInfN != null && !(u.s_inf || []).includes(sInfN)) return false;
       if (aInfN != null && !(u.a_inf || []).includes(aInfN)) return false;
-      if (term) {
-        const hay = [String(u.id), u.name || "", u.name_en || "", u.class || ""]
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(term)) return false;
-      }
+      if (hasQuery && !matchQuery(query, u, test)) return false;
       return true;
     }).sort((a, b) =>
       // newest release first; a card can ship long after its id was assigned
       (b.implementation_date || "").localeCompare(a.implementation_date || "") || b.id - a.id);
   }, [
-    units, q, sInf, aInf, cls, showNpc, classFilter, tagFilter, stageId, rule,
+    units, q, query, loc, buffs, searchText, sInf, aInf, cls, showNpc, classFilter, tagFilter, stageId, rule,
     rarityF, positionF, genderF, factionF, raceF, attrF, seasonF, yearF, summonF, annivF, traitF, bondQuest,
   ]);
 
@@ -207,7 +225,7 @@ export default function UnitList() {
     <div>
       <div className="toolbar unit-toolbar">
         <ListToolbar
-          search={<SearchBox value={q} onChange={(v) => setParam("q", v || null)} placeholder={L("Search id / name / class", "ID・名前・クラスで検索")} clearLabel={hub.clearSearch} />}
+          search={<SearchBox value={q} onChange={(v) => setParam("q", v || null)} placeholder={L("Search: name, or e.g. buff:atk buff:cost year:2026", "検索: 名前、または buff:atk buff:cost year:2026 など")} clearLabel={hub.clearSearch} />}
           count={L("{n} units", "{n} ユニット", { n: filtered.length.toLocaleString() })}
           activeFilters={activeParams}
           onClearFilters={resetAll}
@@ -219,6 +237,8 @@ export default function UnitList() {
           )}
         />
       </div>
+
+      <QueryHelp unknown={badKeys} loading={queryLoading} onPick={(v) => setParam("q", v)} />
 
       <FilterPanel open={showFilters} onToggle={() => setShowFilters(!showFilters)} activeCount={activeCount} phoneOnly={false} labels={hub.filters}>
         <FilterRow label={L("Class", "クラス")}>

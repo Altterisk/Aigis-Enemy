@@ -7,6 +7,7 @@ import { HumanText, UnitIconLink, fmtFrames } from "../components";
 import type { BuffRow, InfluenceSelectionRule, UnitInfluenceLabel } from "../types";
 import { influenceSelectionRule } from "../influenceLabels";
 import { stackKey } from "../influenceProse";
+import { ABILITY_MULTIPLIER_PCT, SKILL_ADDITIVE_PCT, isReduction, isSetPad } from "../buffValue";
 import { evaluate, type EvalCtx } from "../condEval";
 import { useUnitFilters } from "../unitFilters";
 import { GRP_NOTE, groupName } from "../buffGroups";
@@ -122,33 +123,6 @@ const RULE_TEXT: Partial<Record<InfluenceSelectionRule, [string, string]>> = {
   highest_within_stack_id: ["Only the highest value within the same stack ID applies.", "同じスタックIDの中で最も高い値だけが適用されます。"],
 };
 
-// skill mul3 values are normally "percent of base" TOTAL multipliers (130 =
-// x1.3) -- EXCEPT 204/205 (UP-Consuming ATK/DEF buff), whose value is a
-// percent to ADD (cap 80 = +80% = x1.8, not x0.8).
-const SKILL_ADDITIVE_PCT = new Set([204, 205]);
-// ability percent buffs are normally "+X%" ADDITIVE (stacks on top of
-// 100%) -- EXCEPT ids whose own template is "→ {p1}%" (already a TOTAL
-// percent-of-base multiplier, not a delta): Deployment Spot 134/135/136,
-// Placement 207, Conqueror-type 197/198/199, Lukifer Death HP/ATK/DEF/MR
-// buff 155/156/157/158. Bard 304-307 do NOT belong here -- their raw
-// MulMax is additive (+X%) same as Sortie/Deployment; a bare, unboosted
-// MulMax (e.g. a carrier with no boost skill at all) would otherwise
-// render as a bogus "x0.25 debuff" instead of "+25%".
-const ABILITY_MULTIPLIER_PCT = new Set([134, 135, 136, 155, 156, 157, 158, 197, 198, 199, 207,
-  221]);
-
-// skill 14 (Set PAD): sets PAD to a flat frame count, lower is better --
-// the opposite direction/shape of every other group on this page.
-const isSetPad = (r: BuffRow) => r.ns === "skill" && r.t === 14;
-
-// "_DEBUFF" stats are enemy-facing reductions; PAD_REDUCTION/CDR are ALLY
-// buffs but still phrased as a reduction -- none of these are ever shown
-// as a multiplier, always a plain "-X%". PAD_DEBUFF is the exception among
-// the enemy-facing stats: it LENGTHENS enemy post-attack delay, so it keeps
-// the "+X%" form.
-const isReduction = (r: BuffRow) =>
-  r.stat !== "PAD_DEBUFF" &&
-  (r.stat.endsWith("_DEBUFF") || r.stat === "PAD_REDUCTION" || r.stat === "CDR");
 
 // "set to N%" values (cost set to, Set PAD) rank lowest first
 const lowerBetter = (r: BuffRow) => isSetPad(r) || r.vk === "to";

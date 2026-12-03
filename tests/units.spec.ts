@@ -22,13 +22,36 @@ test("unit list renders tiles with English names", async ({ page }) => {
 
 test("search filters the list and reaches the unit page", async ({ page }) => {
   await page.goto("/units");
-  await page.getByPlaceholder("Search id / name / class").fill("Bernard");
+  await page.getByPlaceholder(/^Search: name/).fill("Bernard");
   const tile = page.locator(".hub-unit-grid .hub-unit-tile", { hasText: "Bernard" }).first();
   await expect(tile).toBeVisible();
   await tile.click();
   await expect(page).toHaveURL(/\/units\/\d+$/);
   await expect(page.locator(".unit-stat-table")).toBeVisible();
   await expect(page.getByText("Bernard").first()).toBeVisible();
+});
+
+test("query syntax combines effects, release year, negation and text search", async ({ page }) => {
+  const count = async () => Number((await page.locator(".unit-toolbar").innerText()).match(/([\d,]+) units/)![1].replace(/,/g, ""));
+  const tiles = page.locator(".hub-unit-grid .hub-unit-tile");
+  // a unit that buffs ATK and cuts deploy cost, released in 2026
+  await page.goto("/units?q=" + encodeURIComponent("buff:atk buff:cost year:2026"));
+  await expect(tiles.filter({ hasText: "Safrea" })).toHaveCount(1);
+  const both = await count();
+  await page.goto("/units?q=" + encodeURIComponent("buff:atk year:2026"));
+  await expect(tiles.first()).toBeVisible();
+  expect(await count()).toBeGreaterThan(both);
+  // brackets + or, and "-" excludes
+  await page.goto("/units?q=" + encodeURIComponent("(c:dancer or c:bard) year:2025"));
+  await expect(tiles.first()).toBeVisible();
+  await page.goto("/units?q=" + encodeURIComponent("t:dragon -t:dragon"));
+  await expect(page.getByText("No units match these filters.")).toBeVisible();
+  // skill / ability text, English or Japanese
+  await page.goto("/units?q=" + encodeURIComponent('o:"Soul Step"'));
+  await expect(tiles.filter({ hasText: "Marnie" }).first()).toBeVisible();
+  // an unknown keyword is reported
+  await page.goto("/units?q=foo:bar");
+  await expect(page.locator(".aigis-query-warn")).toContainText("foo:");
 });
 
 test("unit detail loads directly by id", async ({ page }) => {
@@ -84,7 +107,7 @@ test("back/forward restores unit filters", async ({ page }) => {
   await expect(page).toHaveURL(/\/units\/\d+$/);
   await page.goBack();
   await expect(page).toHaveURL(/rarity=Black/);
-  await expect(page.getByPlaceholder("Search id / name / class")).toHaveValue("a");
+  await expect(page.getByPlaceholder(/^Search: name/)).toHaveValue("a");
 });
 
 test("filter panel toggles and the list fits a phone screen", async ({ page }) => {
