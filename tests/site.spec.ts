@@ -49,8 +49,8 @@ test("unit list puts the newest release first, not the highest id", async ({ pag
     await (await page.request.get("/data/units.json")).json();
   await page.goto("/units");
   await expect(page.locator(".hub-unit-grid .hub-unit-tile").first()).toBeVisible();
-  const ids = await page.locator(".hub-unit-grid .hub-unit-tile__id").evaluateAll((els) =>
-    els.slice(0, 20).map((e) => Number(/#(\d+)/.exec(e.textContent ?? "")?.[1])));
+  const ids = await page.locator(".hub-unit-grid a.hub-unit-tile").evaluateAll((els) =>
+    els.slice(0, 20).map((e) => Number(/\/units\/(\d+)/.exec(e.getAttribute("href") ?? "")?.[1])));
   const date = new Map(units.map((u) => [u.id, u.implementation_date || ""]));
   const dates = ids.map((id) => date.get(id)!);
   expect(dates).toEqual([...dates].sort().reverse());
@@ -73,7 +73,8 @@ test("header navigation reaches every page", async ({ page }) => {
     ["Story", "/story"], ["Buffs", "/buffs"], ["Cost Gen", "/costgen"], ["DPS", "/dps"], ["Weather", "/weather"],
   ] as const;
   for (const [name, path] of nav) {
-    const link = page.getByRole("link", { name, exact: true });
+    // the sidebar (from 1280px) holds the section links; the home page repeats them as chips and cards
+    const link = page.locator(".hub-sidebar").getByRole("link", { name, exact: true });
     await link.click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(link).toHaveAttribute("aria-current", "page");
@@ -134,4 +135,18 @@ test("what's new popup shows for a visitor with site settings but no seen record
   });
   await page.reload();
   await expect(page.getByRole("dialog")).toContainText("What's new");
+});
+
+test("quick search finds an event by name and opens it on the stage page", async ({ page }) => {
+  await page.goto("/units");
+  await expect(page.locator(".hub-unit-grid .hub-unit-tile").first()).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox").or(page.getByRole("searchbox")).first().fill("Beelzebub");
+  const first = page.getByRole("option").first();
+  // the index loads units, stages and events on first open
+  await expect(first).toContainText("Majin Beelzebub's Advent", { timeout: 30_000 });
+  await expect(first).toContainText("Event");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/stages\?m=500589$/);
+  await expect(page.locator(".stage-card-name").first()).toBeVisible();
 });

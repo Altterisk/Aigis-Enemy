@@ -1,4 +1,17 @@
-﻿import { expect, test } from "@playwright/test";
+﻿import { expect, test, type Page } from "@playwright/test";
+
+// The list shows icon + name only; rarity, class and tags are in the hover card.
+async function hoverCard(page: Page, i = 0) {
+  const card = page.locator(".hub-preview");
+  // retried: a filter re-render can swap the tile out from under the pointer, and a tile that
+  // appears under a still pointer gets no hover event, so each try starts from outside the grid
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await page.locator(".hub-unit-grid .hub-unit-tile").nth(i).hover();
+    await expect(card.locator(".hub-preview__facts")).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  return card;
+}
 
 test("unit list renders tiles with English names", async ({ page }) => {
   await page.goto("/units");
@@ -26,10 +39,13 @@ test("unit detail loads directly by id", async ({ page }) => {
 
 test("rarity URL filter narrows the list to Black units", async ({ page }) => {
   await page.goto("/units?rarity=Black");
-  const attrs = page.locator(".hub-unit-grid .hub-unit-tile__subtitle");
-  await expect(attrs.first()).toBeVisible();
-  for (let i = 0; i < Math.min(5, await attrs.count()); i += 1) {
-    await expect(attrs.nth(i)).toContainText("Black");
+  const tiles = page.locator(".hub-unit-grid .hub-unit-tile");
+  await expect(tiles.first()).toBeVisible();
+  for (let i = 0; i < Math.min(5, await tiles.count()); i += 1) {
+    const name = await tiles.nth(i).locator(".hub-unit-tile__title").innerText();
+    const card = await hoverCard(page, i);
+    await expect(card.locator(".hub-preview__title")).toHaveText(name);
+    await expect(card.locator(".hub-preview__facts")).toContainText("Black");
   }
 });
 
@@ -43,7 +59,7 @@ test("class filter narrows the list via the class chip search", async ({ page })
   await option.click();
   await expect(page).toHaveURL(/[?&]cls=/);
   await expect(page.locator(".hub-unit-grid .hub-unit-tile").first()).toBeVisible();
-  await expect(page.locator(".hub-unit-grid .hub-unit-tile__subtitle").first()).toContainText("Soldier");
+  await expect((await hoverCard(page)).locator(".hub-preview__facts")).toContainText("Soldier");
 });
 
 test("pager switches to the next page of tiles", async ({ page }) => {
@@ -58,7 +74,7 @@ test("pager switches to the next page of tiles", async ({ page }) => {
 test("old 0-based ?page= links open the same page", async ({ page }) => {
   await page.goto("/units?page=2&rarity=Black");
   await expect(page.locator(".hub-pager").first()).toContainText("Page 3");
-  await expect(page.locator(".hub-unit-grid .hub-unit-tile__subtitle").first()).toContainText("Black");
+  await expect((await hoverCard(page)).locator(".hub-preview__facts")).toContainText("Black");
 });
 
 test("back/forward restores unit filters", async ({ page }) => {
@@ -83,20 +99,20 @@ test("filter panel toggles and the list fits a phone screen", async ({ page }) =
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("unit tiles show faction and race tags in English", async ({ page }) => {
+test("unit hover cards show faction and race tags in English", async ({ page }) => {
   await page.goto("/units?q=2913");
-  const tags = page.locator(".hub-unit-grid .hub-unit-tile__badges").first();
+  const tags = (await hoverCard(page)).locator(".hub-preview__badges");
   await expect(tags).toContainText("White Empire");
   await expect(tags).not.toContainText("白の帝国");
 });
 
 test("gender codes 100 and 4 show as Support and Genderless", async ({ page }) => {
   await page.goto("/units?q=2913");
-  const support = page.locator(".hub-unit-grid .hub-unit-tile__badges").first();
+  const support = (await hoverCard(page)).locator(".hub-preview__badges");
   await expect(support).toContainText("Support");
   await expect(support).not.toContainText("100");
   await page.goto("/units?q=Platinum%20Armor&npc=1");
-  await expect(page.locator(".hub-unit-grid .hub-unit-tile__badges").first()).toContainText("Genderless");
+  await expect((await hoverCard(page)).locator(".hub-preview__badges")).toContainText("Genderless");
 });
 
 test("avatar units (ability 353) form their own Anywhere position", async ({ page }) => {

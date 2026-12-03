@@ -881,11 +881,14 @@ function joinList(xs: string[]): string {
 // "by <value>" endings join.
 const STAT_CLAUSE = /^(raises|lowers) the (.+?) of (.+?) (by [^()]+)$/;
 
-export function mergeClauses<T extends { text: string; verified: boolean; note?: string; tag?: string }>(clauses: T[]): T[] {
+const joinKeys = (a?: number[], b?: number[]): number[] | undefined =>
+  (a || b ? [...new Set([...(a ?? []), ...(b ?? [])])] : undefined);
+
+export function mergeClauses<T extends { text: string; verified: boolean; note?: string; tag?: string; stack?: number[] }>(clauses: T[]): T[] {
   return mergeByRecipient(mergeSameValue(clauses));
 }
 
-function mergeByRecipient<T extends { text: string; verified: boolean; note?: string; tag?: string }>(clauses: T[]): T[] {
+function mergeByRecipient<T extends { text: string; verified: boolean; note?: string; tag?: string; stack?: number[] }>(clauses: T[]): T[] {
   const out: T[] = [];
   const keys: (string | null)[] = [];
   const lastVerb: (string | null)[] = [];
@@ -896,7 +899,7 @@ function mergeByRecipient<T extends { text: string; verified: boolean; note?: st
     const at = key ? keys.findIndex((k, i) => k === key && (!c.tag || !out[i].tag || out[i].tag === c.tag)) : -1;
     if (m && at >= 0) {
       const verb = lastVerb[at] === m[1] ? "" : `${m[1]} `;
-      out[at] = { ...out[at], text: `${out[at].text} and ${verb}their ${m[2]} ${m[4]}`, tag: out[at].tag ?? c.tag };
+      out[at] = { ...out[at], text: `${out[at].text} and ${verb}their ${m[2]} ${m[4]}`, tag: out[at].tag ?? c.tag, stack: joinKeys(out[at].stack, c.stack) };
       lastVerb[at] = m[1];
       continue;
     }
@@ -907,7 +910,7 @@ function mergeByRecipient<T extends { text: string; verified: boolean; note?: st
   return out;
 }
 
-function mergeSameValue<T extends { text: string; verified: boolean; note?: string; tag?: string }>(clauses: T[]): T[] {
+function mergeSameValue<T extends { text: string; verified: boolean; note?: string; tag?: string; stack?: number[] }>(clauses: T[]): T[] {
   const out: T[] = [];
   const keys: (string | null)[] = [];
   const parts: string[][] = [];
@@ -940,7 +943,7 @@ function mergeSameValue<T extends { text: string; verified: boolean; note?: stri
     const at = key ? keys.indexOf(key) : -1;
     if (at >= 0 && build) {
       parts[at].push(part);
-      out[at] = { ...out[at], text: build(parts[at]) };
+      out[at] = { ...out[at], text: build(parts[at]), stack: joinKeys(out[at].stack, c.stack) };
       continue;
     }
     out.push(c);
@@ -948,6 +951,20 @@ function mergeSameValue<T extends { text: string; verified: boolean; note?: stri
     parts.push([part]);
   }
   return out;
+}
+
+// Ability buff types whose 4th param is a stack key: rows with the same type
+// and key do not stack, rows with different keys do. 205 is absent: its p4 is
+// the debuff cap.
+const STACK_KEY_ABILITY = new Set([
+  12, 13, 14, 15, 21, 70, 71, 76, 82, 87, 91, 115, 116, 120, 121, 122, 150, 151, 152,
+  155, 156, 157, 158, 194, 195, 196, 223, 224, 294, 295, 304, 305, 306, 307, 345, 346,
+]);
+
+/** The row's stack key, for ability buff types that carry one. */
+export function stackKey(type: number | null | undefined, params?: (number | null)[] | null): number | null {
+  const k = params?.[3];
+  return type != null && STACK_KEY_ABILITY.has(type) && k ? k : null;
 }
 
 export function proseClause(ns: "skill" | "ability", type: number | undefined, c: ProseCtx): string | null {

@@ -844,26 +844,13 @@ a.meta-chip:hover { border-color: var(--accent); text-decoration: none; color: v
 }
 
 /* home page */
-.home-hero { text-align: center; padding: 8px 0 20px; }
-.home-hero h1 { margin: 0 0 4px; }
 .home-section { margin-bottom: 28px; }
-.home-section-head {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  border-bottom: 2px solid var(--accent);
-  margin-bottom: 10px;
-  padding-bottom: 4px;
-}
-.home-section-head h2 { margin: 0; border: none; padding: 0; }
-.home-section-head a { margin-left: auto; }
 .home-events {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: 10px;
 }
-.home-event-card, .home-unit-tile, .home-link {
+.home-event-card, .home-unit-tile {
   display: flex;
   gap: 12px;
   padding: 10px;
@@ -874,7 +861,7 @@ a.meta-chip:hover { border-color: var(--accent); text-decoration: none; color: v
   text-decoration: none;
   min-width: 0;
 }
-.home-event-card:hover, .home-unit-tile:hover, .home-link:hover {
+.home-event-card:hover, .home-unit-tile:hover {
   border-color: var(--hub-accent);
   background: var(--hub-surface-hover);
   text-decoration: none;
@@ -976,12 +963,6 @@ a.meta-chip:hover { border-color: var(--accent); text-decoration: none; color: v
   .home-summon-art { max-width: 412px; }
 }
 
-.home-links {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-  gap: 8px;
-}
-.home-link { flex-direction: column; gap: 2px; }
 @media (max-width: 480px) {
   .home-event-card { flex-direction: column; }
   .home-event-banner { width: 100%; height: auto; aspect-ratio: 160 / 94; }
@@ -2520,3 +2501,20 @@ main:has(.dps-page) { max-width: 1480px; }
 .wx-help { margin-top: 6px; font-size: 12px; line-height: 1.5; }
 .wx-help ul { margin: 2px 0 0; padding-left: 18px; }
 .wx-help-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+
+/* Unit list: column counts that divide the page size (60), so every full page ends on a full row */
+.aigis-unit-list-wrap { container-type: inline-size; }
+.aigis-unit-list-grid.hub-unit-grid--icon { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (min-width: 380px) { .aigis-unit-list-grid.hub-unit-grid--icon { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (min-width: 475px) { .aigis-unit-list-grid.hub-unit-grid--icon { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@container (min-width: 570px) { .aigis-unit-list-grid.hub-unit-grid--icon { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@container (min-width: 950px) { .aigis-unit-list-grid.hub-unit-grid--icon { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+@container (min-width: 1150px) { .aigis-unit-list-grid.hub-unit-grid--icon { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
+
+/* A rate-up with no banner art drops the empty art column */
+.home-summon:has(> .home-summon-art:empty) { grid-template-columns: minmax(0, 1fr); }
+.home-summon-art:empty { display: none; }
+
+/* /buffs: ability stack key (4th param) per row and per type */
+.aigis-buff-key{display:block;color:var(--hub-text-muted);font-size:11px;font-weight:500;white-space:nowrap}
+.aigis-buff-keynote{color:var(--hub-text-muted)}

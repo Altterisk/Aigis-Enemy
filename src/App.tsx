@@ -1,5 +1,6 @@
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { SegmentedButtons, SiteShell, homeLink, routerLinks } from "@altterisk/game-hub";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { EntityPreview, SegmentedButtons, SiteShell, homeLink, routerLinks, type NavIconName } from "@altterisk/game-hub";
+import { loadPreview, previewKey, renderPreview, searchEntries } from "./hubExtras";
 import { LIST_META } from "./meta";
 import { usePageMeta } from "./usePageMeta";
 import { LANGS, hubLabels, setLang, useL, useLang, type Lang } from "./i18n";
@@ -20,18 +21,28 @@ export default function App() {
   usePageMeta(LIST_META[pathname.replace(/\/$/, "")] ?? null);
   const L = useL();
   const hub = hubLabels(useLang());
-  const nav: [string, string][] = [
-    ["/units", L("Units", "ユニット")],
-    ["/prince", L("Prince", "王子")],
-    ["/collection", L("Collection", "所持")],
-    ["/enemies", L("Enemies", "敵")],
-    ["/stages", L("Stages", "ステージ")],
-    ["/story", L("Story", "ストーリー")],
-    ["/buffs", L("Buffs", "バフ")],
-    ["/costgen", L("Cost Gen", "コスト回復")],
-    ["/dps", "DPS"],
-    ["/team", L("Team", "編成")],
-    ["/weather", L("Weather", "天候")],
+  const navigate = useNavigate();
+  // [href, label, icon, group]: group 0 = game data, 1 = tools
+  const nav: [string, string, NavIconName, number][] = [
+    ["/units", L("Units", "ユニット"), "units", 0],
+    ["/prince", L("Prince", "王子"), "prince", 0],
+    ["/collection", L("Collection", "所持"), "collection", 1],
+    ["/enemies", L("Enemies", "敵"), "enemies", 0],
+    ["/stages", L("Stages", "ステージ"), "stages", 0],
+    ["/story", L("Story", "ストーリー"), "story", 0],
+    ["/buffs", L("Buffs", "バフ"), "buffs", 1],
+    ["/costgen", L("Cost Gen", "コスト回復"), "cost", 1],
+    ["/dps", "DPS", "dps", 1],
+    ["/team", L("Team", "編成"), "team", 1],
+    ["/weather", L("Weather", "天候"), "weather", 0],
+  ];
+  const item = ([href, label, icon]: (typeof nav)[number]) =>
+    ({ href, label, icon, active: pathname === href || pathname.startsWith(`${href}/`) });
+  const menu = [
+    { items: [{ href: "/", label: L("Home", "ホーム"), icon: "home" as const, active: pathname === "/" }] },
+    { title: L("Database", "データベース"), items: nav.filter((n) => n[3] === 0).map(item) },
+    { title: L("Tools", "ツール"), items: nav.filter((n) => n[3] === 1).map(item) },
+    { title: L("Site", "サイト"), items: [item(["/changelog", L("What's new", "更新情報"), "changelog", 2])] },
   ];
   // contained={false}: pages render straight into <main>, which styles.css sizes
   return (
@@ -40,7 +51,13 @@ export default function App() {
       logo={<img src="/logo.png" alt="" />}
       renderHomeLink={homeLink(Link, "to")}
       nav={<>{nav.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}</>}
-      menu={[{ items: nav.map(([href, label]) => ({ href, label, active: pathname === href || pathname.startsWith(`${href}/`) })) }]}
+      menu={menu}
+      sidebar={{ labels: { nav: L("Sections", "セクション"), collapse: L("Collapse sidebar", "サイドバーを閉じる"), expand: L("Expand sidebar", "サイドバーを開く") } }}
+      search={{
+        load: () => searchEntries(nav.map(([href, label]) => [href, label])),
+        navigate,
+        labels: { button: L("Search", "検索"), placeholder: L("Search units and events…", "ユニット・イベントを検索…") },
+      }}
       renderLink={routerLinks(Link, "to")}
       actions={<LanguagePicker />}
       barLabels={hub.bar}
@@ -60,6 +77,7 @@ export default function App() {
     >
       <Outlet />
       <ChangelogDialog />
+      <EntityPreview match={previewKey} load={loadPreview} render={renderPreview} />
     </SiteShell>
   );
 }

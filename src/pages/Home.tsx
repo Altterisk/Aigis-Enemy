@@ -1,19 +1,23 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { FallbackImage } from "@altterisk/game-hub";
+import { FallbackImage, HomeHero, SectionHead, SectionTiles, type SectionTileArt } from "@altterisk/game-hub";
 import {
-  bannerUrl, summonBannerUrl, useCurrentMissions, useCurrentSummons, useEventInfo, useLocalisation, useUnits,
+  bannerUrl, storyBgUrl, summonBannerUrl, unitImageUrl, useCurrentMissions, useCurrentSummons, useEventInfo,
+  useLocalisation, useUnits,
 } from "../data";
-import { UnitImage } from "../components";
+import { UnitImage, routerLink } from "../components";
+import { CARD_SCENES, DEFAULT_SCENE, HERO_SCENE, HERO_UNIT } from "../homeArt";
 import type { UnitIndexEntry } from "../types";
 import { altName, gameName, rarityName, useL, type Pick } from "../i18n";
 import type { CurrentSummon } from "../data";
 
 const sections = (L: Pick) => [
   { to: "/units", label: L("Units", "ユニット"), desc: L("Stats, skills, abilities, quotes and art for every unit", "全ユニットのステータス・スキル・アビリティ・台詞・イラスト") },
+  { to: "/prince", label: L("Prince", "王子"), desc: L("The Prince and his title cards", "王子と称号カード") },
   { to: "/collection", label: L("Collection", "所持"), desc: L("Track owned units, import from screenshots", "所持ユニットの管理、スクリーンショットから取り込み") },
   { to: "/enemies", label: L("Enemies", "敵"), desc: L("Enemy stats, specialties and where they appear", "敵のステータス・特性・出現ステージ") },
   { to: "/stages", label: L("Stages", "ステージ"), desc: L("Waves, map terms, weather and dialogue", "出撃の敵・マップ効果・天候・会話") },
+  { to: "/story", label: L("Story", "ストーリー"), desc: L("Event and chapter scenes as the game shows them", "イベント・章のシナリオをゲーム同様に再生") },
   { to: "/buffs", label: L("Buffs", "バフ"), desc: L("Units ranked by the buffs and debuffs they give", "バフ・デバフ別のユニットランキング") },
   { to: "/costgen", label: L("Cost Gen", "コスト回復"), desc: L("Simulate cost generation for a team", "編成のコスト回復をシミュレート") },
   { to: "/dps", label: "DPS", desc: L("Damage against an enemy's defense and MR", "敵の防御力・魔法耐性に対するダメージ") },
@@ -26,6 +30,9 @@ const acquisition = (L: Pick): { key: UnitIndexEntry["acquisition"] | null; labe
   { key: "event", label: L("Event", "イベント") },
   { key: null, label: L("Other", "その他") },
 ];
+
+// Sections linked from the hero, most used first
+const HERO_LINKS = ["/units", "/prince", "/enemies", "/stages", "/story", "/collection", "/buffs"];
 
 // "2026/11/19 11:00:00" -> "11/19 11:00", "2026-11-19" -> "11/19"
 function untilText(until: string): string {
@@ -104,18 +111,26 @@ export default function Home() {
     return { date, units: dated.filter((u) => u.implementation_date === date).sort((a, b) => b.id - a.id) };
   }, [units]);
 
+  const art: Record<string, SectionTileArt> = Object.fromEntries(
+    Object.entries(CARD_SCENES).map(([to, bg]) => [to, { src: storyBgUrl(bg) }]),
+  );
+  const list = sections(L);
+
   return (
     <div className="home-page">
-      <div className="home-hero">
-        <h1>Aigis Database</h1>
-        <p className="muted">{L("Fan-made Millennium War Aigis database: units, enemies, stages and calculators.", "千年戦争アイギスの非公式データベース: ユニット・敵・ステージ・各種計算機")}</p>
-      </div>
+      <HomeHero
+        scene={{ src: [storyBgUrl(HERO_SCENE), storyBgUrl(DEFAULT_SCENE)], soft: true }}
+        chara={{ src: unitImageUrl("art", HERO_UNIT), alt: "" }}
+        eyebrow={L("Millennium War Aigis", "千年戦争アイギス")}
+        title="Aigis Database"
+        sub={L("Fan-made Millennium War Aigis database: units, enemies, stages and calculators.", "千年戦争アイギスの非公式データベース: ユニット・敵・ステージ・各種計算機")}
+        links={HERO_LINKS.map((to) => list.find((s) => s.to === to)!).map((s) => ({ href: s.to, label: s.label }))}
+        linksLabel={L("Main sections", "主なセクション")}
+        renderLink={routerLink}
+      />
 
       <section className="home-section">
-        <div className="home-section-head">
-          <h2>{L("Current events", "開催中のイベント")}</h2>
-          <Link to="/stages" className="small">{L("all running ›", "開催中をすべて見る ›")}</Link>
-        </div>
+        <SectionHead title={L("Current events", "開催中のイベント")} more={{ href: "/stages", label: L("all running ›", "開催中をすべて見る ›") }} renderLink={routerLink} />
         {missions === null ? (
           <p className="loading">{L("Loading events…", "イベントを読み込み中…")}</p>
         ) : running.length === 0 ? (
@@ -138,9 +153,7 @@ export default function Home() {
 
       {rateUps.length > 0 && (
         <section className="home-section">
-          <div className="home-section-head">
-            <h2>{L("Current rate-up", "開催中のピックアップ")}</h2>
-          </div>
+          <SectionHead title={L("Current rate-up", "開催中のピックアップ")} />
           <div className="home-summons">
             {rateUps.map(({ current, rotations }) => (
               <article key={current.key} className="home-summon">
@@ -191,11 +204,8 @@ export default function Home() {
       )}
 
       <section className="home-section">
-        <div className="home-section-head">
-          <h2>{L("New units", "新ユニット")}</h2>
-          {newest.date && <span className="muted small">{L("added {d}", "{d} 追加", { d: newest.date })}</span>}
-          <Link to="/units" className="small">{L("all units ›", "全ユニット ›")}</Link>
-        </div>
+        <SectionHead title={L("New units", "新ユニット")} note={newest.date ? L("added {d}", "{d} 追加", { d: newest.date }) : undefined}
+          more={{ href: "/units", label: L("all units ›", "全ユニット ›") }} renderLink={routerLink} />
         {!units ? (
           <p className="loading">{L("Loading units…", "ユニットを読み込み中…")}</p>
         ) : (
@@ -215,14 +225,8 @@ export default function Home() {
       </section>
 
       <section className="home-section">
-        <div className="home-links">
-          {sections(L).map((s) => (
-            <Link key={s.to} to={s.to} className="home-link">
-              <strong>{s.label}</strong>
-              <span className="muted small">{s.desc}</span>
-            </Link>
-          ))}
-        </div>
+        <SectionHead title={L("Browse", "セクション")} />
+        <SectionTiles items={list.map((s) => ({ href: s.to, title: s.label, desc: s.desc, art: art[s.to] }))} renderLink={routerLink} />
       </section>
     </div>
   );

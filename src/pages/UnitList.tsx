@@ -344,11 +344,13 @@ export default function UnitList() {
         </Link>
       )}
 
-      <UnitGrid density="row">
-        {shown.map((u) => (
-          <UnitIndexTile key={u.id} u={u} />
-        ))}
-      </UnitGrid>
+      <div className="aigis-unit-list-wrap">
+        <UnitGrid density="icon" className="aigis-unit-list-grid">
+          {shown.map((u) => (
+            <UnitIndexTile key={u.id} u={u} compact />
+          ))}
+        </UnitGrid>
+      </div>
 
       <Pager page={page + 1} pages={pages} onPage={(p) => setParam("page", p > 1 ? String(p - 1) : null)} labels={hub.pager} />
     </div>

@@ -26,6 +26,25 @@ export const KIND_LABEL: Record<ChangeKind, Text> = {
 
 export const RELEASES: Release[] = [
   {
+    date: "2026-12-03",
+    title: { en: "New home page, side navigation, quick search and hover cards", ja: "新しいホーム・サイドナビ・クイック検索・ホバーカード" },
+    entries: [
+      { kind: "unit", units: [2960, 2961, 2962] },
+      { kind: "feature", text: {
+        en: "Home: a new header with game art and the newest rate-up unit, and every section as a card with its own picture (the current events, banners and featured units).",
+        ja: "ホーム: ゲームの背景と最新ピックアップユニットを使った新しいヘッダー。各セクションを、開催中のイベント・バナー・注目ユニットの画像付きカードで表示。",
+      } },
+      { kind: "feature", text: {
+        en: "On wide screens the sections are a sidebar on the left (Home, Database, Tools, Site); it collapses to icons. Quick search (Ctrl+K or /) finds units, events and pages by English or Japanese name; an event opens with all its stages. Hovering a unit or enemy link shows a small card with its main facts, so the unit list now shows icons and names only.",
+        ja: "広い画面ではセクションを左のサイドバーに表示（ホーム・データベース・ツール・サイト）。アイコンのみに折りたためます。クイック検索（Ctrl+K または /）でユニット・イベント・ページを英語名・日本語名で検索（イベントは全ステージを表示）。ユニットや敵のリンクにカーソルを合わせると主な情報をカードで表示するため、ユニット一覧はアイコンと名前のみの表示になりました。",
+      } },
+      { kind: "feature", text: {
+        en: "Buffs and unit pages show each ability buff's stack key: the same effect with the same key does not stack, different keys do. Each buff type on the Buffs page says whether most of its units share a key.",
+        ja: "バフランキングとユニットページに、アビリティのバフのスタックキーを表示。同じ効果で同じキーのものは重複せず、キーが異なれば重複します。バフランキングでは種類ごとに、大半のユニットがキーを共有しているかを表示。",
+      } },
+    ],
+  },
+  {
     date: "2026-12-01",
     title: { en: "Summon pool and anniversary ticket filters", ja: "召喚対象・周年チケットフィルター" },
     entries: [

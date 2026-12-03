@@ -11,7 +11,9 @@ import { Breadcrumbs, InfoBox, Lightbox, MetaChip, MetaChips, PageHeader, Panel,
 import type { RenderLink } from "@altterisk/game-hub";
 import { searchParamsAdapter } from "@altterisk/game-hub/filters";
 import { influenceSelectionRule } from "../influenceLabels";
-import { ABILITY_EXTEND_PROSE, COMMAND_PROSE, EXPR_PROSE, EXTEND_PROSE, TICK_PROSE, buffCategory, mergeClauses, proseClause, recipient } from "../influenceProse";
+import { ABILITY_EXTEND_PROSE, COMMAND_PROSE, EXPR_PROSE, EXTEND_PROSE, TICK_PROSE, buffCategory, mergeClauses, proseClause, recipient, stackKey } from "../influenceProse";
+
+const STACK_KEY_TITLE = "Rows of this effect with the same stack key do not stack (the highest applies); different keys stack.";
 import { useUiStore } from "../store";
 import { LIST_META, NOT_FOUND_META, unitMeta } from "../meta";
 import { usePageMeta } from "../usePageMeta";
@@ -874,6 +876,7 @@ function AbilityInfluenceRow({
   ].filter((p): p is NonNullable<typeof p> => p != null);
   const filled = abilityRowValue(inf, label, missiles);
   const rate = abilityRate(inf);
+  const key = stackKey(inf.influence_type, inf.params);
   return (
     <li key={i}>
       <span className={isBarrackInvoke ? "barrack-invoke" : undefined}>
@@ -884,6 +887,7 @@ function AbilityInfluenceRow({
         </code>
         <InfluenceLabel label={label} nameOverride={abilityLabelName(inf)} />
         {filled && <span className="meaning"> {filled}</span>}
+        {key != null && <span className="muted" title={STACK_KEY_TITLE}> · stack key {key}</span>}
         <SelectionRule rule={influenceSelectionRule("ability", inf.influence_type, undefined, inf.params)} />
       </span>
       {rate && <span className="dot-calc"> {rate}</span>}
@@ -942,6 +946,8 @@ function AbilityInfluenceRow({
 // ---- Readable view: influence rows composed into sentences ----------------
 interface ProseClause {
   text: string; verified: boolean; note?: string; tag?: string; rule?: string;
+  // ability rows: stack keys (4th param) of the rows merged into this clause
+  stack?: number[];
   // ability rows: the effect without its condition, the condition, and the
   // class-change tier the row is limited to -- read by abilitySentences
   core?: string; cond?: string; tier?: number;
@@ -1052,6 +1058,7 @@ function abilityClause(
   if (text == null) return null;
   const missileNotes = inf.missiles
     ? Object.entries(inf.missiles).map(([mid, m]) => `missile ${mid}: ${missileText(m)}`) : [];
+  const key = stackKey(inf.influence_type, inf.params);
   let full = withExtras(text, [
     abilityRate(inf), ...missileNotes,
     ...(ABILITY_EXTEND_PROSE.has(inf.influence_type ?? -1) ? [] : extendSummary(inf.extend, inf.influence_type ?? undefined, missiles)),
@@ -1090,6 +1097,7 @@ function abilityClause(
     text: full, verified: !!label?.verified, note: label?.note,
     tag: buffCategory("ability", inf.influence_type ?? undefined, label?.name ?? undefined, inf.target, inf.invoke),
     rule: rule ? SELECTION_RULE_TEXT[rule] : undefined,
+    stack: key != null ? [key] : undefined,
   };
 }
 
@@ -1292,6 +1300,9 @@ function ReadableSentences({ sentences }: { sentences: ProseSentence[] }) {
                   {c.tag ?? "stacking"}
                 </span>
               )}
+              {c.stack?.length ? (
+                <> <span className="prose-tag" title={STACK_KEY_TITLE}>{c.stack.length > 1 ? "keys" : "key"} {c.stack.join(", ")}</span></>
+              ) : null}
             </span>
           ))}
           .

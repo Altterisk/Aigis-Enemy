@@ -6,6 +6,7 @@ import { CheckboxGroup, FilterChip, FilterRow, GroupCard } from "@altterisk/game
 import { HumanText, UnitIconLink, fmtFrames } from "../components";
 import type { BuffRow, InfluenceSelectionRule, UnitInfluenceLabel } from "../types";
 import { influenceSelectionRule } from "../influenceLabels";
+import { stackKey } from "../influenceProse";
 import { evaluate, type EvalCtx } from "../condEval";
 import { useUnitFilters } from "../unitFilters";
 import { GRP_NOTE, groupName } from "../buffGroups";
@@ -177,6 +178,8 @@ function fmtValue(r: BuffRow): string {
   }
   return isReduction(r) ? `-${r.v}%` : `+${r.v}%`;
 }
+
+const rowKey = (r: BuffRow) => (r.ns === "ability" ? stackKey(r.t, r.p) : null);
 
 function rawTitle(r: BuffRow): string | undefined {
   const bits: string[] = [];
@@ -355,7 +358,19 @@ export default function Buffs() {
             seen.add(r.u);
             return true;
           });
-        return { k, grp, nsK, t, rule, ranked, tiers };
+        // stack keys: how many listed units share their key with another one
+        const keyUnits = new Map<number, Set<number>>();
+        list.forEach((r) => {
+          const key = rowKey(r);
+          if (key == null) return;
+          let s = keyUnits.get(key);
+          if (!s) keyUnits.set(key, (s = new Set()));
+          s.add(r.u);
+        });
+        const keyed = new Set<number>(), sharing = new Set<number>();
+        keyUnits.forEach((s) => s.forEach((u) => { keyed.add(u); if (s.size > 1) sharing.add(u); }));
+        const keys = keyUnits.size > 1 ? { keyed: keyed.size, sharing: sharing.size } : null;
+        return { k, grp, nsK, t, rule, ranked, tiers, keys };
       })
       .sort((a, b) => b.ranked.length - a.ranked.length);
   }, [rows, stat, targetScope, targetFaction, targetRace, targetAttr, targetSeason, targetClass, giver.matches, byId, namesReady]);
@@ -477,8 +492,16 @@ export default function Buffs() {
                 {g.grp ? g.nsK : `${g.nsK} ${g.t}`}
                 {lab && !lab.verified && <em className="unverified">{L(" unverified", " 未確認")}</em>}
               </>}
-              note={(g.rule && RULE_TEXT[g.rule] && L(RULE_TEXT[g.rule]![0], RULE_TEXT[g.rule]![1]))
-                || (g.grp && GRP_NOTE[g.grp] && L(GRP_NOTE[g.grp][0], GRP_NOTE[g.grp][1]))}
+              note={<>
+                {(g.rule && RULE_TEXT[g.rule] && L(RULE_TEXT[g.rule]![0], RULE_TEXT[g.rule]![1]))
+                  || (g.grp && GRP_NOTE[g.grp] && L(GRP_NOTE[g.grp][0], GRP_NOTE[g.grp][1]))}
+                {g.keys && <span className="aigis-buff-keynote">
+                  {" "}{L("Same stack key does not stack; different keys do.", "同じスタックキーは重複せず、異なるキーは重複します。")}{" "}
+                  {g.keys.sharing * 2 > g.keys.keyed
+                    ? L("Most units here share a key ({n} of {m}).", "大半のユニットがキーを共有しています ({n}/{m})。", { n: g.keys.sharing, m: g.keys.keyed })
+                    : L("Most units here have their own key ({n} of {m} share one).", "大半のユニットは固有のキーです ({m} 中 {n} が共有)。", { n: g.keys.sharing, m: g.keys.keyed })}
+                </span>}
+              </>}
             >
               <table className="grid buff-table hub-table--stack">
                 <thead>
@@ -503,6 +526,11 @@ export default function Buffs() {
                               </div>
                             ))}
                           </details>
+                        )}
+                        {rowKey(r) != null && (
+                          <span className="aigis-buff-key" title={L("Stack key: same key does not stack", "スタックキー: 同じキーは重複しません")}>
+                            {L("key", "キー")} {rowKey(r)}
+                          </span>
                         )}
                         {buffSelectionRule(r) === "highest_duration" && r.selection_priority != null && (
                           <span className="buff-priority">{L("priority:", "優先:")} {fmtFrames(r.selection_priority)}</span>
