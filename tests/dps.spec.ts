@@ -190,6 +190,55 @@ test("War God Blessing: Aeromaster Archer on-hit bonus needs a flying enemy", as
   await expect(steps).toContainText("エアロマスターアーチャー (War God Blessing): x1.1 on hit");
 });
 
+test("War God Blessings list only the ones whose unit filter matches (no_change_condition)", async ({ page }) => {
+  await pickUnit(page, 2901); // human
+  const box = page.locator(".aigis-dps-extra").nth(1);
+  await box.locator("summary").click();
+  await expect(box.locator("tr", { hasText: "『人間』攻撃力強化" }).first()).toBeVisible();
+  await expect(box.locator("tr", { hasText: "『魔界』攻撃力強化" })).toHaveCount(0);
+  await pickUnit(page, 2961); // demon
+  const box2 = page.locator(".aigis-dps-extra").nth(1);
+  await box2.locator("summary").click();
+  await expect(box2.locator("tr", { hasText: "『人間』攻撃力強化" })).toHaveCount(0);
+});
+
+test("possession buffs start ticked for units owned on the Collection page", async ({ page }) => {
+  await page.goto("/dps"); // a first visit records the What's new popup as seen
+  await page.evaluate(() => {
+    localStorage.setItem("aigis-ui-store", JSON.stringify({ state: { collectionOwned: [2688] }, version: 1 }));
+  });
+  await pickUnit(page, 2901);
+  const box = page.locator(".aigis-dps-extra").first();
+  await expect(box).toHaveAttribute("open", "");
+  await expect(box.getByLabel("Maize (Black)")).toBeChecked();
+  await expect(page.locator(".dps-breakdown").first()).toContainText("Maize (Black) (possession)");
+  await box.getByLabel("Maize (Black)").uncheck();
+  await expect(page.locator(".dps-breakdown").first()).not.toContainText("Maize (Black) (possession)");
+});
+
+test("possession: Black and Platinum share a stack key, the higher one applies", async ({ page }) => {
+  await pickUnit(page, 2853); // Mecha Idol Arge★Alta (machine)
+  const box = page.locator(".aigis-dps-extra").first();
+  await box.locator("summary").click();
+  await box.getByLabel("Arge (Platinum)").check();
+  const steps = page.locator(".dps-breakdown").first();
+  await expect(steps).toContainText("Arge (Platinum) (possession)");
+  await box.getByLabel("Arge (Black)").check();
+  await expect(steps).toContainText("Arge (Black) (possession)");
+  await expect(steps).not.toContainText("Arge (Platinum) (possession)");
+  await expect(box.locator("tr", { hasText: "Arge (Platinum)" })).toContainText("overridden by Arge (Black)");
+});
+
+test("unit names on the page link to their unit pages", async ({ page }) => {
+  await pickUnit(page, 2961);
+  await expect(page.locator(".cg-card-head a", { hasText: "Tellur" })).toHaveAttribute("href", "/units/2961");
+  await addBuffer(page, 2475);
+  await expect(page.locator(".dps-buffer-head a[href='/units/2475']")).toBeVisible();
+  const box = page.locator(".aigis-dps-extra").first();
+  await box.locator("summary").click();
+  await expect(box.locator("a[href='/units/2688']")).toBeVisible();
+});
+
 test("share link restores the whole setup", async ({ page, context }) => {
   await pickUnit(page, 2902);
   await page.getByLabel("Skill").first().selectOption("awakened");

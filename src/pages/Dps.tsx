@@ -47,7 +47,7 @@
 // floor, how separate buff groups combine (multiply vs add), ability 83's
 // value shape, and how several damage modifiers combine.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { affectionStat, loadJSONFile, unitImageUrl, useAbilityConfigs, usePossessionBuffs, useUnitDetail, useUnits, useExprNames, useWarGodBlessings } from "../data";
 import { influenceSelectionRule } from "../influenceLabels";
 import { HumanText, plainConditionText } from "../components";
@@ -57,6 +57,7 @@ import { copyText } from "@altterisk/game-hub";
 import { both, controlsOf, evaluate, isAlways, targetFacts, type Control, type EvalCtx, type Tri } from "../condEval";
 import { base64url, packJson, unpackJson } from "@altterisk/game-hub/codec";
 import { gameName, getLang, useL } from "../i18n";
+import { useUiStore } from "../store";
 
 // breakdown step names in Japanese (steps are built in English; the page swaps the fixed ones)
 const STEP_JA: Record<string, string> = {
@@ -466,9 +467,15 @@ const POSSESSION_TYPES = new Set([13]);
 const BLESSING_TYPES = new Set([223, 226, 229, 231, 288, 289, 291, 310]);
 const SCHOOLS = ["物理", "魔法", "貫通"];
 
+// a stray ";" before ")" / "&&" / "||" inside some conditions
+const cleanExpr = (x?: string | null) => (x || "").replace(/;\s*(?=\)|&&|\|\|)/g, "");
+
+// conditions: command && activate_command && no_change_condition (blessing
+// rows keep their unit filter, e.g. IsRace("人間"), in no_change_condition)
 function extraRow(r: AbilityInfluence): ExtraRow {
-  const exprs = [r.command, r.activate_command].filter((x): x is string => !isAlways(x));
-  const cond = [humanize(r.command), humanize(r.activate_command)].filter(Boolean).join(" AND ") || "always";
+  const raw = [r.command, r.activate_command, r.no_change_condition].filter((x): x is string => !isAlways(x));
+  const exprs = [...new Set(raw)].map(cleanExpr);
+  const cond = [...new Set(raw)].map((x) => humanize(x)).filter((x) => x && x !== "1").join(" AND ") || "always";
   const ext = (r.extend || {}) as Record<string, unknown>;
   const sch = SCHOOLS.filter((k) => ext[k]);
   return { t: r.influence_type ?? 0, p: ((r.params || []) as (number | null)[]).map((x) => Number(x ?? 0)), exprs, cond,
@@ -718,7 +725,14 @@ export default function Dps() {
   const possession = usePossessionBuffs();
   const blessings = useWarGodBlessings();
   const { units: unitList } = useUnits();
+  // explicit choices; a possession carrier left unset follows the /collection
+  // owned list (off for blessings, and for everything on a shared link)
   const [extraOn, setExtraOn] = useState<Record<string, boolean>>({});
+  const [extraFromLink, setExtraFromLink] = useState(false);
+  const owned = useUiStore((s) => s.collectionOwned);
+  const ownedSet = useMemo(() => new Set(owned), [owned]);
+  const isExtraOn = (it: ExtraItem) => extraOn[it.key]
+    ?? (!extraFromLink && it.kind === "possession" && it.owner != null && ownedSet.has(it.owner));
   const extras = useMemo(() => {
     const names = new Map((unitList ?? []).map((x) => [x.id, gameName(x.name_en, x.name)]));
     return extraItems(possession, blessings, (id) => names.get(id) ?? `#${id}`);
@@ -747,7 +761,7 @@ export default function Dps() {
     if (st.b) setBuffers(st.b);
     if (st.co) setCatOn((cur) => ({ ...cur, ...st.co }));
     if (st.sb != null) setSelfBuff(st.sb);
-    if (st.x) setExtraOn(Object.fromEntries(st.x.map((k) => [k, true])));
+    if (st.x) { setExtraOn(Object.fromEntries(st.x.map((k) => [k, true]))); setExtraFromLink(true); }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -783,7 +797,7 @@ export default function Dps() {
       iv: intervalOverride || undefined, e: [eHp, eDef, eMr],
       pm: procMode, fp: floorPct, cb: combine, dc: dmgCombine,
       v: vals, oo: ownOff, oc: ownCount, b: buffers, co: catOn, sb: selfBuff,
-      x: Object.keys(extraOn).filter((k) => extraOn[k]),
+      x: extras.filter(isExtraOn).map((it) => it.key),
     };
     encodeShare(st).then((code) => {
       setParams({ z: code }, { replace: true });
@@ -816,6 +830,31 @@ export default function Dps() {
     const ctx: EvalCtx = { ...ownCtx(withSkill, values), possession: true, ownerId: it.owner };
     return x.exprs.reduce<Tri>((acc, e) => both(acc, evaluate(e, ctx)), true);
   };
+  // ticked possession carriers whose every applying row loses its stack key
+  // (influence + _Param4) to a higher ticked row: Black over Platinum
+  const overriddenBy = (() => {
+    const best = new Map<string, { v: number; it: ExtraItem }>();
+    const live: { it: ExtraItem; k: string; v: number }[] = [];
+    extras.forEach((it) => {
+      if (it.kind !== "possession" || !isExtraOn(it)) return;
+      it.rows.forEach((x) => {
+        if (extraState(it, x, !!stage, vals) !== true) return;
+        const k = `${x.t}:${x.p[3] ?? 0}`;
+        const v = x.p[0] ?? 0;
+        live.push({ it, k, v });
+        const cur = best.get(k);
+        if (!cur || v > cur.v) best.set(k, { v, it });
+      });
+    });
+    const out = new Map<string, string>();
+    extras.forEach((it) => {
+      const mine = live.filter((l) => l.it === it);
+      if (!mine.length) return;
+      const winners = mine.map((l) => best.get(l.k)!.it).filter((w) => w !== it);
+      if (winners.length === mine.length) out.set(it.key, [...new Set(winners.map((w) => w.title))].join(", "));
+    });
+    return out;
+  })();
   const itemState = (it: ExtraItem, values?: Record<string, number | boolean>): Tri => {
     const st = it.rows.map((x) => extraState(it, x, x.t === 291 || !!stage, values));
     return st.includes(true) ? true : st.every((v) => v === false) ? false : null;
@@ -872,7 +911,7 @@ export default function Dps() {
         });
       });
     }
-    extras.forEach((it) => { if (extraOn[it.key]) it.rows.forEach((x) => x.exprs.forEach((e) => add(controlsOf(e)))); });
+    extras.forEach((it) => { if (isExtraOn(it)) it.rows.forEach((x) => x.exprs.forEach((e) => add(controlsOf(e)))); });
     return [...seen.values()];
   })();
   const valueOf = (c: Control) => vals[c.key] ?? c.def;
@@ -914,7 +953,7 @@ export default function Dps() {
     const extraDmg: { label: string; f: number }[] = [];
     let extraTrue = 0;
     extras.forEach((it) => {
-      if (!extraOn[it.key]) return;
+      if (!isExtraOn(it)) return;
       it.rows.forEach((x) => {
         if (extraState(it, x, withSkill, vals) !== true) return;
         const v = x.p[0] ?? 0;
@@ -1207,7 +1246,7 @@ export default function Dps() {
             <div className="cg-card-head">
               <img src={unitImageUrl("icon", u.id)} alt="" />
               <div>
-                <strong>{gameName(u.name_en, u.name)}</strong> <span className="muted">#{u.id}</span>
+                <strong><Link to={`/units/${u.id}`}>{gameName(u.name_en, u.name)}</Link></strong> <span className="muted">#{u.id}</span>
                 <div className="muted small">
                   {cl.name} · {String(cl.attack_attribute)} · {L("{n} target(s)", "対象 {n}", { n: cl.max_target ?? 1 })} · {L("interval", "攻撃間隔")} {cl.attack_interval}f
                   {cl.attack_wait != null && ` (PAD ${cl.attack_wait}f)`}
@@ -1337,11 +1376,11 @@ export default function Dps() {
         <section className="dps-section">
           <h3>{L("Possession buffs & War God Blessings", "所持効果・戦神の加護")}</h3>
           <p className="muted small">
-            {L("Tick the units in your 1st barrack and the blessings you have. Only entries that can reach this unit are listed. Rows sharing a stack key keep the highest; different keys add up.", "第一兵舎にいるユニットと所持している戦神の加護にチェックを入れてください。このユニットに届くものだけを表示します。スタックキーが同じものは最大値、異なるものは加算です。")}
+            {L("Tick the units in your 1st barrack and the blessings you have; units marked owned on the Collection page start ticked. Only entries that can reach this unit are listed. Rows sharing a stack key keep the highest; different keys add up.", "第一兵舎にいるユニットと所持している戦神の加護にチェックを入れてください。コレクションで所持にしたユニットは最初からチェックされます。このユニットに届くものだけを表示します。スタックキーが同じものは最大値、異なるものは加算です。")}
           </p>
           {(["possession", "blessing"] as const).map((kind) => {
             const list = extras.filter((it) => it.kind === kind && (showAll || itemState(it) !== false));
-            const on = list.filter((it) => extraOn[it.key]).length;
+            const on = list.filter(isExtraOn).length;
             return (
               <details key={kind} className="aigis-dps-extra" open={on > 0}>
                 <summary>
@@ -1354,12 +1393,17 @@ export default function Dps() {
                       {list.map((it) => {
                         const st = itemState(it, vals);
                         return (
-                          <tr key={it.key} className={!extraOn[it.key] || st === false ? "dps-na" : ""}>
-                            <td><input type="checkbox" aria-label={it.title} checked={!!extraOn[it.key]}
+                          <tr key={it.key} className={!isExtraOn(it) || st === false ? "dps-na" : ""}>
+                            <td><input type="checkbox" aria-label={it.title} checked={isExtraOn(it)}
                               onChange={(ev) => setExtraOn({ ...extraOn, [it.key]: ev.target.checked })} /></td>
                             <td>
                               {it.owner != null && <img className="aigis-dps-extra-icon" src={unitImageUrl("icon", it.owner)} alt="" loading="lazy" />}
-                              {it.title}{it.owner != null && <span className="muted small"> #{it.owner}</span>}
+                              {it.owner != null ? <Link to={`/units/${it.owner}`}>{it.title}</Link> : it.title}
+                              {it.owner != null && <span className="muted small"> #{it.owner}</span>}
+                              {it.owner != null && ownedSet.has(it.owner) && <span className="muted small"> · {L("in your collection", "所持")}</span>}
+                              {overriddenBy.has(it.key) && (
+                                <div className="muted small">{L("overridden by {n} (same stack key)", "{n} が優先 (同じスタックキー)", { n: overriddenBy.get(it.key)! })}</div>
+                              )}
                             </td>
                             <td className="small">
                               {it.rows.map((x, i) => (
@@ -1410,7 +1454,7 @@ export default function Dps() {
           <div className="dps-buffer">
             <div className="dps-buffer-head">
               <img src={unitImageUrl("icon", u.id)} alt="" />
-              <strong>{gameName(u.name_en, u.name)}</strong> <span className="muted small">{L("(itself — follows the unit settings above)", "(自身 — 上のユニット設定に従う)")}</span>
+              <strong><Link to={`/units/${u.id}`}>{gameName(u.name_en, u.name)}</Link></strong> <span className="muted small">{L("(itself — follows the unit settings above)", "(自身 — 上のユニット設定に従う)")}</span>
             </div>
             {renderEffects(allBuffers(!!stage)[0].b, u, true)}
           </div>
@@ -1425,7 +1469,7 @@ export default function Dps() {
             <div key={b.id} className="dps-buffer">
               <div className="dps-buffer-head">
                 <img src={unitImageUrl("icon", bu.id)} alt="" />
-                <strong>{gameName(bu.name_en, bu.name)}</strong> <span className="muted">#{bu.id}</span>
+                <strong><Link to={`/units/${bu.id}`}>{gameName(bu.name_en, bu.name)}</Link></strong> <span className="muted">#{bu.id}</span>
                 <label className="cg-ctl">{L("Class", "クラス")}
                   <select value={b.tier} onChange={(e) => patchBuffer(b.id, (x) => ({ ...x, tier: Number(e.target.value) }))}>
                     {bu.classes.map((c, i) => <option key={c.class_id} value={i}>{CC_LABEL[c.cc] ?? `cc${c.cc}`} — {c.name}</option>)}
