@@ -51,10 +51,10 @@ test("query syntax combines effects, release year, negation and text search", as
   await expect(tiles.filter({ hasText: "Marnie" }).first()).toBeVisible();
   // the query as it was read
   await page.goto("/units?q=" + encodeURIComponent("r:black year>=2026"));
-  await expect(page.locator(".aigis-query-label")).toContainText("rarity black and released");
+  await expect(page.locator(".hub-query-status")).toContainText("rarity black and released");
   // an unknown keyword is reported and ignored, not hiding everything
   await page.goto("/units?q=" + encodeURIComponent("foo:bar t:dragon"));
-  await expect(page.locator(".aigis-query-warn")).toContainText("foo");
+  await expect(page.locator(".hub-query-status__error")).toContainText("foo");
   await expect(tiles.first()).toBeVisible();
 });
 

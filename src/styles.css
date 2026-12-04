@@ -2116,6 +2116,10 @@ main:has(.dps-page) { max-width: 1480px; }
 .dps-model { margin-top: 6px; }
 .dps-model summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 .dps-model[open] summary { margin-bottom: 4px; }
+.aigis-dps-extra { margin-top: 8px; }
+.aigis-dps-extra summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.aigis-dps-extra[open] summary { margin-bottom: 4px; }
+.aigis-dps-extra-icon { width: 24px; height: 24px; vertical-align: middle; margin-right: 6px; border-radius: 4px; }
 
 /* conditions */
 .dps-conds { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; }

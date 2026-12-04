@@ -37,16 +37,22 @@
 //    PAD over the unit's own, lowest within each); percent reductions
 //    (ability 91/270/302) are each taken from that value and only the
 //    strongest applies; ability 18 is a per-attack chance of PAD 0.
+//  * ability 210: one shot per extend 属性 entry, each with its own damage
+//    type (物理 / 魔法 / 貫通); without a skill attack count the damaging
+//    shots are the hits per attack. A skill's 38/39/93 covers every shot.
+//  * possession (【所持効果】, 1st barrack) and War God Blessing rows are
+//    switched on per carrier / item; rows sharing a _Param4 stack key keep
+//    the highest, different keys add.
 // NOT decoded (page controls, never decided in code): the physical damage
 // floor, how separate buff groups combine (multiply vs add), ability 83's
 // value shape, and how several damage modifiers combine.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { affectionStat, loadJSONFile, unitImageUrl, useAbilityConfigs, useUnitDetail, useUnits, useExprNames } from "../data";
+import { affectionStat, loadJSONFile, unitImageUrl, useAbilityConfigs, usePossessionBuffs, useUnitDetail, useUnits, useExprNames, useWarGodBlessings } from "../data";
 import { influenceSelectionRule } from "../influenceLabels";
 import { HumanText, plainConditionText } from "../components";
 import { humanize } from "../humanize";
-import type { AbilityInfluence, BuffRow, SkillStage, Unit, UnitClass, UnitSkill } from "../types";
+import type { AbilityInfluence, BuffRow, PossessionBuffs, SkillStage, Unit, UnitClass, UnitSkill, WarGodBlessings } from "../types";
 import { copyText } from "@altterisk/game-hub";
 import { both, controlsOf, evaluate, isAlways, targetFacts, type Control, type EvalCtx, type Tri } from "../condEval";
 import { base64url, packJson, unpackJson } from "@altterisk/game-hub/codec";
@@ -58,7 +64,7 @@ const STEP_JA: Record<string, string> = {
   "Effective ATK": "実効攻撃力", "Enemy DEF after debuffs": "デバフ後の敵の防御力", "Physical hit": "物理ダメージ",
   "Enemy MR after debuffs": "デバフ後の敵の魔法耐性", "Magic hit": "魔法ダメージ", "True-damage hit": "貫通ダメージ",
   "Enemy damage taken": "敵の被ダメージ", "Set PAD": "攻撃後の待ち時間固定", "Hits per attack": "1回の攻撃のヒット数",
-  "Attack interval": "攻撃間隔", "DPS per target": "対象1体あたりのDPS",
+  "Attack interval": "攻撃間隔", "DPS per target": "対象1体あたりのDPS", "Average per hit": "1ヒットの平均",
 };
 
 type SlotKey = "none" | "base" | "class_evolved" | "awakened";
@@ -192,17 +198,21 @@ function ownEffects(u: Unit, cl: UnitClass): OwnEffect[] {
   return out;
 }
 
-// Ability 210 lists one missile per shot (extend ミサイルID); a missile marked
-// `empty` deals no damage and only pads the attack's timing. Returns the shot
-// count and how many of them deal damage, for the rows active in `ctx`.
-function shotPattern(u: Unit, cl: UnitClass, ctx: EvalCtx): { shots: number; damaging: number } | null {
+// Ability 210 makes one attack several shots, one per extend 属性 entry, and
+// may list one missile per shot (extend ミサイルID); a missile marked `empty`
+// deals no damage and only pads the attack's timing. Returns the shot count
+// and how many of them deal damage, for the rows active in `ctx`.
+// 属性 word -> attack attribute as the calc names it ("" = the class's own)
+const SHOT_ATTR: Record<string, string> = { 物理: "physical", 魔法: "magical", 貫通: "fixed damage" };
+
+function shotPattern(u: Unit, cl: UnitClass, ctx: EvalCtx): { shots: number; damaging: number; attrs: string[] } | null {
   for (const { r } of abilityRows(u, cl)) {
     if (r.influence_type !== 210) continue;
     const ok = [r.command, r.activate_command].filter((x): x is string => !isAlways(x))
       .reduce<Tri>((acc, x) => both(acc, evaluate(x, ctx)), true);
     if (ok !== true) continue;
-    const ids = (r.extend as Record<string, unknown> | undefined)?.["ミサイルID"];
-    if (!Array.isArray(ids) || !ids.length) continue;
+    const raw = (r.extend as Record<string, unknown> | undefined)?.["ミサイルID"];
+    const ids: unknown[] = Array.isArray(raw) ? raw : [];
     const missiles = (r.missiles || {}) as Record<string, { empty?: boolean }>;
     // one shot per 属性 entry; ids past that count are ignored (Belladonna's
     // list ends in an extra ""), a blank id inside it is the normal missile
@@ -210,7 +220,14 @@ function shotPattern(u: Unit, cl: UnitClass, ctx: EvalCtx): { shots: number; dam
     const n = Array.isArray(attrs) && attrs.length ? attrs.length : ids.filter((id) => String(id).trim() !== "").length;
     if (!n) continue;
     const shots = Array.from({ length: n }, (_, i) => String(ids[i] ?? "").trim());
-    return { shots: n, damaging: shots.filter((id) => !id || !missiles[id]?.empty).length };
+    const words = Array.isArray(attrs) ? attrs.map(String) : [];
+    const hit = shots.map((id) => !id || !missiles[id]?.empty);
+    return {
+      shots: n,
+      damaging: hit.filter(Boolean).length,
+      // the attribute of each damaging shot, in order
+      attrs: shots.map((_, i) => SHOT_ATTR[words[i]] ?? "").filter((_, i) => hit[i]),
+    };
   }
   return null;
 }
@@ -219,6 +236,7 @@ interface SkillFacts {
   atkMul: number;
   hits: number | null;
   targets: number | null;
+  setPad: number | null;
 
   attr: string | null;
   duration: number | null;
@@ -226,7 +244,7 @@ interface SkillFacts {
 }
 
 function skillFacts(s: SkillStage | undefined, ctx: EvalCtx): SkillFacts {
-  if (!s) return { atkMul: 1, hits: null, targets: null, attr: null, duration: null, cooldown: null };
+  if (!s) return { atkMul: 1, hits: null, targets: null, setPad: null, attr: null, duration: null, cooldown: null };
   const live = (s.influences || []).filter((r) => !r.activate_if || evaluate(r.activate_if, ctx) === true);
   const self = (t: number) => live.filter((r) => r.influence_type === t && r.target === "self");
   const atkRows = self(2);
@@ -237,6 +255,8 @@ function skillFacts(s: SkillStage | undefined, ctx: EvalCtx): SkillFacts {
     atkMul: v != null ? v / 100 : 1,
     hits: self(7)[0]?.add ?? null,
     targets: self(22)[0]?.add ?? null,
+    // skill 14 on the caster itself: Set PAD to `add` frames
+    setPad: self(14).length ? Math.min(...self(14).map((r) => r.add ?? 0)) : null,
     attr: has(39) ? "fixed damage" : has(38) ? "magical" : has(93) ? "physical" : null,
     duration: s.duration_max ?? s.duration ?? null,
     cooldown: s.cooldown ?? null,
@@ -264,7 +284,10 @@ function catOf(r: BuffRow): Cat | null {
 }
 const enemySide = (r: BuffRow) => r.stat === "DEF_DEBUFF" || r.stat === "MR_DEBUFF" || r.stat === "DMG_AMP";
 const SKILL_ADDITIVE_PCT = new Set([204]);
-const ABILITY_MULTIPLIER_PCT = new Set([134, 135, 136, 155, 156, 157, 158, 197, 198, 199, 207, 221]);
+const ABILITY_MULTIPLIER_PCT = new Set([134, 135, 136, 155, 156, 157, 158, 197, 198, 199, 207, 221, 289]);
+// groups whose rows add up across stack keys (possession and War God Blessing
+// ATK: rows sharing a stack key keep the highest, different keys add)
+const ADDITIVE_GROUPS = new Set(["possession_atk", "wgb_item_atk"]);
 const groupKey = (r: BuffRow, i: number) =>
   r.ns === "skill" && r.t === 235 ? `new_instance:${i}` // every 235 is its own instance
     : r.stat === "DMG_AMP" && (r.t === 236 || r.t === 221) ? "dmg_amp"
@@ -304,7 +327,8 @@ function groupFactors(rows: BuffRow[], value: (r: BuffRow) => number): { key: st
       if (!cur || value(r) > value(cur)) byStack.set(k, r);
     });
     const kept = [...byStack.values()];
-    const rule = influenceSelectionRule(kept[0].ns === "skill" ? "skill" : "ability", kept[0].t);
+    const rule = ADDITIVE_GROUPS.has(key) ? "additive"
+      : influenceSelectionRule(kept[0].ns === "skill" ? "skill" : "ability", kept[0].t);
     const f = rule === "additive"
       ? 1 + kept.reduce((a, r) => a + (value(r) - 1), 0)
       : Math.max(...kept.map(value));
@@ -427,6 +451,64 @@ function bufferEffects(
   return out;
 }
 
+// ---------------------------------------------------------------- possession / War God Blessing
+
+// one owned thing the player switches on: a 【所持効果】 carrier (its
+// 1st-barrack rows) or a War God Blessing item (its AbilityConfig rows)
+interface ExtraRow { t: number; p: number[]; exprs: string[]; cond: string; sch?: string[] }
+interface ExtraItem { key: string; kind: "possession" | "blessing"; owner?: number; title: string; rows: ExtraRow[] }
+
+// rows the calc uses: possession 13 = ATK +p1%; blessing 223 ATK +p1%,
+// 226 damage x p1/100 on hit, 229 true-damage chance p1%, 231 / 288 enemy
+// DEF / MR -p1%, 289 enemy damage taken x p1/100 (extend names the damage
+// types), 291 PAD -p1% while the skill is active, 310 PAD -p1%
+const POSSESSION_TYPES = new Set([13]);
+const BLESSING_TYPES = new Set([223, 226, 229, 231, 288, 289, 291, 310]);
+const SCHOOLS = ["物理", "魔法", "貫通"];
+
+function extraRow(r: AbilityInfluence): ExtraRow {
+  const exprs = [r.command, r.activate_command].filter((x): x is string => !isAlways(x));
+  const cond = [humanize(r.command), humanize(r.activate_command)].filter(Boolean).join(" AND ") || "always";
+  const ext = (r.extend || {}) as Record<string, unknown>;
+  const sch = SCHOOLS.filter((k) => ext[k]);
+  return { t: r.influence_type ?? 0, p: ((r.params || []) as (number | null)[]).map((x) => Number(x ?? 0)), exprs, cond,
+    sch: r.influence_type === 289 && sch.length ? sch : undefined };
+}
+
+function extraItems(pos: PossessionBuffs | null, wgb: WarGodBlessings | null, nameOf: (id: number) => string): ExtraItem[] {
+  const out = new Map<string, ExtraItem>();
+  (pos?.rows || []).forEach((r) => {
+    if (!POSSESSION_TYPES.has(r.influence_type ?? 0)) return;
+    const key = `p${r.u}`;
+    const it = out.get(key) ?? { key, kind: "possession" as const, owner: r.u, title: nameOf(r.u), rows: [] };
+    it.rows.push(extraRow(r));
+    out.set(key, it);
+  });
+  (wgb?.rows || []).forEach((r) => {
+    if (!BLESSING_TYPES.has(r.influence_type ?? 0)) return;
+    const key = `b${r.item}`;
+    const it = out.get(key) ?? { key, kind: "blessing" as const, title: wgb?.items[r.item] ?? r.item, rows: [] };
+    it.rows.push(extraRow(r));
+    out.set(key, it);
+  });
+  return [...out.values()];
+}
+
+function extraValue(x: ExtraRow): string {
+  const v = x.p[0] ?? 0;
+  switch (x.t) {
+    case 13: case 223: return `ATK +${v}%`;
+    case 226: return `x${v / 100} on hit`;
+    case 229: return `${v}% true damage`;
+    case 231: return `enemy DEF -${v}%`;
+    case 288: return `enemy MR -${v}%`;
+    case 289: return `damage taken x${v / 100}${x.sch ? ` (${x.sch.join("/")})` : ""}`;
+    case 291: return `PAD -${v}% during skill`;
+    case 310: return `PAD -${v}%`;
+  }
+  return `ability ${x.t}`;
+}
+
 // a buffer row switched off, by its stable key or (old links) its position
 const isOff = (b: BufferSel, e: BufEffect) => !!(b.off[e.key] || (e.legacyKey && b.off[e.legacyKey]));
 
@@ -502,6 +584,7 @@ interface ShareState {
   pm?: "expected" | "always" | "never"; fp?: number; cb?: Combine; dc?: "highest" | "multiply";
   v?: Record<string, number | boolean>; oo?: Record<string, boolean>; oc?: Record<string, number>;
   b?: BufferSel[]; co?: Record<string, boolean>; sb?: boolean;
+  x?: string[]; // possession carriers / War God Blessing items switched on
 }
 
 // ?s= links (plain JSON ShareState, base64url)
@@ -536,6 +619,7 @@ type Compact = [
   Record<string, number>,               // 13 own effect counts
   (number | string)[][],                // 14 buffers: [id, tier, slot, stage, flags(1 deployed, 2 skill), ...off row keys]
   number,                               // 15 categories switched off (bit per CAT_KEYS index)
+  string[]?,                            // 16 possession / blessing items switched on
 ];
 
 function toCompact(st: ShareState): Compact {
@@ -547,6 +631,7 @@ function toCompact(st: ShareState): Compact {
     (st.b ?? []).map((b) => [b.id, b.tier, SLOTS.indexOf(b.slot), b.stage,
       (b.deployed ? 1 : 0) | (b.skillOn ? 2 : 0), ...Object.keys(b.off).filter((k) => b.off[k])]),
     CAT_KEYS.reduce((m, k, i) => (st.co && st.co[k] === false ? m | (1 << i) : m), 0),
+    st.x ?? [],
   ];
 }
 
@@ -563,6 +648,7 @@ function fromCompact(c: Compact): ShareState {
       off: Object.fromEntries(offs.map((k) => [off(k), true])),
     })),
     co: Object.fromEntries(CAT_KEYS.map((k, i) => [k, !(c[15] & (1 << i))])),
+    x: c[16] ?? [],
   };
 }
 
@@ -628,6 +714,16 @@ export default function Dps() {
   const [selfBuff, setSelfBuff] = useState(true);
   const [showAll, setShowAll] = useState(false);
 
+  // possession carriers / War God Blessing items the player has
+  const possession = usePossessionBuffs();
+  const blessings = useWarGodBlessings();
+  const { units: unitList } = useUnits();
+  const [extraOn, setExtraOn] = useState<Record<string, boolean>>({});
+  const extras = useMemo(() => {
+    const names = new Map((unitList ?? []).map((x) => [x.id, gameName(x.name_en, x.name)]));
+    return extraItems(possession, blessings, (id) => names.get(id) ?? `#${id}`);
+  }, [possession, blessings, unitList]);
+
   // a shared link: apply everything now except the unit-dependent choices,
   // which wait for the unit (and its class list) to load
   const [params, setParams] = useSearchParams();
@@ -651,6 +747,7 @@ export default function Dps() {
     if (st.b) setBuffers(st.b);
     if (st.co) setCatOn((cur) => ({ ...cur, ...st.co }));
     if (st.sb != null) setSelfBuff(st.sb);
+    if (st.x) setExtraOn(Object.fromEntries(st.x.map((k) => [k, true])));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -686,6 +783,7 @@ export default function Dps() {
       iv: intervalOverride || undefined, e: [eHp, eDef, eMr],
       pm: procMode, fp: floorPct, cb: combine, dc: dmgCombine,
       v: vals, oo: ownOff, oc: ownCount, b: buffers, co: catOn, sb: selfBuff,
+      x: Object.keys(extraOn).filter((k) => extraOn[k]),
     };
     encodeShare(st).then((code) => {
       setParams({ z: code }, { replace: true });
@@ -710,6 +808,18 @@ export default function Dps() {
     values,
   });
   const own = u && cl ? ownEffects(u, cl) : [];
+
+  // one possession / blessing row on the calculated unit (values absent =
+  // conditions unknown -> null); 291 only works while the skill is active
+  const extraState = (it: ExtraItem, x: ExtraRow, withSkill: boolean, values?: Record<string, number | boolean>): Tri => {
+    if (x.t === 291 && !withSkill) return false;
+    const ctx: EvalCtx = { ...ownCtx(withSkill, values), possession: true, ownerId: it.owner };
+    return x.exprs.reduce<Tri>((acc, e) => both(acc, evaluate(e, ctx)), true);
+  };
+  const itemState = (it: ExtraItem, values?: Record<string, number | boolean>): Tri => {
+    const st = it.rows.map((x) => extraState(it, x, x.t === 291 || !!stage, values));
+    return st.includes(true) ? true : st.every((v) => v === false) ? false : null;
+  };
 
   // buffer list incl. the calculated unit itself (its own buffs on itself)
   const allBuffers = (withSkill: boolean): { b: BufferSel; bu: Unit; self: boolean }[] => {
@@ -762,6 +872,7 @@ export default function Dps() {
         });
       });
     }
+    extras.forEach((it) => { if (extraOn[it.key]) it.rows.forEach((x) => x.exprs.forEach((e) => add(controlsOf(e)))); });
     return [...seen.values()];
   })();
   const valueOf = (c: Control) => vals[c.key] ?? c.def;
@@ -799,6 +910,26 @@ export default function Dps() {
         });
       });
     }
+    // switched-on possession carriers / blessing items
+    const extraDmg: { label: string; f: number }[] = [];
+    let extraTrue = 0;
+    extras.forEach((it) => {
+      if (!extraOn[it.key]) return;
+      it.rows.forEach((x) => {
+        if (extraState(it, x, withSkill, vals) !== true) return;
+        const v = x.p[0] ?? 0;
+        const name = it.kind === "possession" ? `${it.title} (possession)` : `${it.title} (War God Blessing)`;
+        if (x.t === 226) { extraDmg.push({ label: `${name}: x${v / 100} on hit`, f: v / 100 }); return; }
+        if (x.t === 229) { extraTrue += v; return; }
+        const stat = x.t === 13 || x.t === 223 ? "ATK" : x.t === 231 ? "DEF_DEBUFF" : x.t === 288 ? "MR_DEBUFF"
+          : x.t === 289 ? "DMG_AMP" : "PAD_REDUCTION";
+        const row: BuffRow & { sch?: string[] } = {
+          u: it.owner ?? 0, n: name, stat, ns: "ability", t: x.t, v, p: x.p, s: extraValue(x),
+          grp: x.t === 13 ? "possession_atk" : x.t === 223 ? "wgb_item_atk" : undefined, sch: x.sch,
+        };
+        live.push(row);
+      });
+    });
     const rowsOf = (...cats: Cat[]) => live.filter((r) => cats.includes(catOf(r)!));
 
     const factors: { label: string; f: number }[] = [];
@@ -836,6 +967,8 @@ export default function Dps() {
       }
     }
 
+    dmgMods.push(...extraDmg);
+    trueChance = Math.min(100, trueChance + extraTrue);
     for (const e of bestPct.values()) {
       factors.push({ label: `Ability ${e.type} (${plainConditionText(e.cond)})`, f: 1 + e.value / 100 });
     }
@@ -880,42 +1013,75 @@ export default function Dps() {
     };
     const def = reduce("DEF_DEBUFF", eDef);
     const mr = reduce("MR_DEBUFF", eMr);
-    const attr = facts?.attr ?? String(cl.attack_attribute ?? "physical");
-    let normal: number;
-    if (attr === "physical") {
-      if (def !== eDef) steps.push({ label: "Enemy DEF after debuffs", value: fmt(def), note: `from ${eDef}` });
-      normal = Math.max(atkHit - def, atkHit * (floorPct / 100));
-      steps.push({ label: "Physical hit", value: fmt(normal), note: `max(ATK - DEF, ATK x ${floorPct}%)`, em: true });
-    } else if (attr === "magical") {
-      if (mr !== eMr) steps.push({ label: "Enemy MR after debuffs", value: fmt(mr), note: `from ${eMr}` });
-      normal = atkHit * (1 - Math.min(mr, 100) / 100);
-      steps.push({ label: "Magic hit", value: fmt(normal), note: "ATK x (1 - MR%)", em: true });
-    } else if (attr === "fixed damage") {
-      normal = atkHit;
-      steps.push({ label: "True-damage hit", value: fmt(normal), note: "ignores DEF and MR", em: true });
-    } else {
-      normal = 0;
-      steps.push({ label: `Attribute "${attr}"`, value: "0", note: "does not deal damage" });
+    // damage type of each shot: a skill's attack-type switch covers every
+    // shot; otherwise each ability-210 shot uses its own 属性, else the class's
+    const pattern = shotPattern(u, cl, ctx);
+    const baseAttr = String(cl.attack_attribute ?? "physical");
+    const shotAttrs = facts?.attr ? [facts.attr]
+      : pattern?.attrs.length ? pattern.attrs.map((a) => a || baseAttr) : [baseAttr];
+    const mixed = new Set(shotAttrs).size > 1;
+    const school: Record<string, string> = { physical: "物理", magical: "魔法", "fixed damage": "貫通" };
+    const shown = new Set<string>();
+    const hitOf = (attr: string): number => {
+      const first = !shown.has(attr);
+      shown.add(attr);
+      const push = (x: { label: string; value: string; note?: string; em?: boolean }) => { if (first) steps.push(x); };
+      let normal: number;
+      if (attr === "physical") {
+        if (def !== eDef) push({ label: "Enemy DEF after debuffs", value: fmt(def), note: `from ${eDef}` });
+        normal = Math.max(atkHit - def, atkHit * (floorPct / 100));
+        push({ label: "Physical hit", value: fmt(normal), note: `max(ATK - DEF, ATK x ${floorPct}%)`, em: true });
+      } else if (attr === "magical") {
+        if (mr !== eMr) push({ label: "Enemy MR after debuffs", value: fmt(mr), note: `from ${eMr}` });
+        normal = atkHit * (1 - Math.min(mr, 100) / 100);
+        push({ label: "Magic hit", value: fmt(normal), note: "ATK x (1 - MR%)", em: true });
+      } else if (attr === "fixed damage") {
+        normal = atkHit;
+        push({ label: "True-damage hit", value: fmt(normal), note: "ignores DEF and MR", em: true });
+      } else {
+        normal = 0;
+        push({ label: `Attribute "${attr}"`, value: "0", note: "does not deal damage" });
+      }
+      let v = normal;
+      if (trueChance > 0 && normal > 0 && attr !== "fixed damage") {
+        const c = procMode === "always" ? 1 : procMode === "never" ? 0 : trueChance / 100;
+        v = normal * (1 - c) + atkHit * c;
+        push({ label: `True damage chance ${trueChance}%`, value: fmt(v), note: procMode === "expected" ? "expected value" : procMode });
+      }
+      // a damage-taken row naming damage types applies to those types only
+      const ampRows = rowsOf("DMG_AMP").filter((r) => {
+        const sch = (r as BuffRow & { sch?: string[] }).sch;
+        return !sch || sch.includes(school[attr]);
+      });
+      const amp = groupFactors(ampRows, (r) => atkEffect(r).factor).reduce((a, g) => a * g.f, 1);
+      if (amp !== 1) { v *= amp; push({ label: "Enemy damage taken", value: fx(amp), note: mixed ? attr : undefined }); }
+      return v;
+    };
+    const perShot = shotAttrs.map(hitOf);
+    const perHit = perShot.reduce((a, x) => a + x, 0) / perShot.length;
+    if (mixed) {
+      steps.push({ label: "Average per hit", value: fmt(perHit), em: true,
+        note: `shots: ${shotAttrs.map((a) => school[a] ?? a).join(", ")} (ability 210)` });
     }
-    let perHit = normal;
-    if (trueChance > 0 && normal > 0 && attr !== "fixed damage") {
-      const c = procMode === "always" ? 1 : procMode === "never" ? 0 : trueChance / 100;
-      perHit = normal * (1 - c) + atkHit * c;
-      steps.push({ label: `True damage chance ${trueChance}%`, value: fmt(perHit), note: procMode === "expected" ? "expected value" : procMode });
-    }
-    const amp = groupFactors(rowsOf("DMG_AMP"), (r) => atkEffect(r).factor).reduce((a, g) => a * g.f, 1);
-    if (amp !== 1) { perHit *= amp; steps.push({ label: "Enemy damage taken", value: fx(amp) }); }
 
     // PAD
     let hits = facts?.hits ?? 1;
     let targets = facts?.targets ?? cl.max_target ?? 1;
     let hitsNote: string | undefined;
-    // empty shots: of each target's shots only the non-empty missiles deal
-    // damage (Silky: 15 shots per target, 9 damaging); targets are unchanged
-    const pattern = withSkill && facts?.hits ? shotPattern(u, cl, ctx) : null;
-    if (pattern && pattern.damaging < pattern.shots) {
-      hitsNote = `${pattern.shots} shots, ${pattern.damaging} deal damage (ability 210)`;
-      hits = (hits * pattern.damaging) / pattern.shots;
+    // ability 210 shots: without a skill attack count they are the hits per
+    // attack (Tellur: 3 shots). With one, the skill count is shots per target
+    // and only the non-empty missiles deal damage (Silky: 15 shots per
+    // target, 9 damaging); targets are unchanged
+    if (pattern && facts?.hits) {
+      if (pattern.damaging < pattern.shots) {
+        hitsNote = `${pattern.shots} shots, ${pattern.damaging} deal damage (ability 210)`;
+        hits = (hits * pattern.damaging) / pattern.shots;
+      }
+    } else if (pattern) {
+      hits = pattern.damaging;
+      hitsNote = pattern.damaging < pattern.shots
+        ? `${pattern.shots} shots, ${pattern.damaging} deal damage (ability 210)`
+        : `${pattern.shots} shots (ability 210)`;
     }
     let interval = intervalOverride !== "" ? Number(intervalOverride) : cl.attack_interval ?? 0;
     // PAD, as Aigis.exe computes it (attack-wait getter 0x56a1f0 + 0x56a460):
@@ -926,11 +1092,13 @@ export default function Dps() {
     //  3. ability 18: chance per attack for PAD = 0 (highest chance counts).
     const padRows = rowsOf("PAD");
     const wait = cl.attack_wait;
-    if ((padRows.length || padZero > 0) && wait != null && interval > 0) {
+    const ownSet = facts?.setPad ?? null;
+    if ((padRows.length || padZero > 0 || ownSet != null) && wait != null && interval > 0) {
       let pad = wait;
       const setOf = (rows: BuffRow[]) => rows.filter((r) => r.ns === "skill" && r.t === 14).map((r) => r.v);
       const party = setOf(padRows.filter((r) => !ownRows.has(r)));
-      const mine = setOf(padRows.filter((r) => ownRows.has(r)));
+      // the unit's own skill Set PAD (a self row, not in the buff index)
+      const mine = [...setOf(padRows.filter((r) => ownRows.has(r))), ...(ownSet != null ? [ownSet] : [])];
       const sets = party.length ? party : mine;
       if (sets.length) {
         pad = Math.min(...sets);
@@ -1161,6 +1329,53 @@ export default function Dps() {
               </tbody>
             </table>
           )}
+        </section>
+      )}
+
+      {/* ------------------------------------------------ possession / War God Blessing */}
+      {u && cl && (
+        <section className="dps-section">
+          <h3>{L("Possession buffs & War God Blessings", "所持効果・戦神の加護")}</h3>
+          <p className="muted small">
+            {L("Tick the units in your 1st barrack and the blessings you have. Only entries that can reach this unit are listed. Rows sharing a stack key keep the highest; different keys add up.", "第一兵舎にいるユニットと所持している戦神の加護にチェックを入れてください。このユニットに届くものだけを表示します。スタックキーが同じものは最大値、異なるものは加算です。")}
+          </p>
+          {(["possession", "blessing"] as const).map((kind) => {
+            const list = extras.filter((it) => it.kind === kind && (showAll || itemState(it) !== false));
+            const on = list.filter((it) => extraOn[it.key]).length;
+            return (
+              <details key={kind} className="aigis-dps-extra" open={on > 0}>
+                <summary>
+                  {kind === "possession" ? L("Possession buffs (1st barrack)", "所持効果 (第一兵舎)") : L("War God Blessings", "戦神の加護")}
+                  {" "}<span className="muted small">({on}/{list.length})</span>
+                </summary>
+                {list.length === 0 ? <p className="muted small">{L("None reach this unit.", "このユニットに届くものはありません。")}</p> : (
+                  <table className="dps-own">
+                    <tbody>
+                      {list.map((it) => {
+                        const st = itemState(it, vals);
+                        return (
+                          <tr key={it.key} className={!extraOn[it.key] || st === false ? "dps-na" : ""}>
+                            <td><input type="checkbox" aria-label={it.title} checked={!!extraOn[it.key]}
+                              onChange={(ev) => setExtraOn({ ...extraOn, [it.key]: ev.target.checked })} /></td>
+                            <td>
+                              {it.owner != null && <img className="aigis-dps-extra-icon" src={unitImageUrl("icon", it.owner)} alt="" loading="lazy" />}
+                              {it.title}{it.owner != null && <span className="muted small"> #{it.owner}</span>}
+                            </td>
+                            <td className="small">
+                              {it.rows.map((x, i) => (
+                                <div key={i}><strong>{extraValue(x)}</strong>{x.cond !== "always" && <span className="muted"> — <HumanText text={x.cond} /></span>}</div>
+                              ))}
+                            </td>
+                            <td className="small">{st === true ? L("applies", "適用") : st === false ? L("not now", "現在は無効") : "?"}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </details>
+            );
+          })}
         </section>
       )}
 

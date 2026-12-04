@@ -141,6 +141,55 @@ test("Belladonna's AW skill is 2 damaging hits (4 shots, 2 empty, trailing blank
   await expect(steps).toContainText("4 shots, 2 deal damage");
 });
 
+test("Tellur: class 3-shot attack counts 3 hits; AW skill sets her own PAD", async ({ page }) => {
+  await pickUnit(page, 2961);
+  await page.getByLabel("Skill").first().selectOption("base");
+  const noSkill = page.locator(".dps-breakdown").first();
+  const base = page.locator(".dps-breakdown").nth(1);
+  await expect(noSkill.locator("tr", { hasText: "Hits per attack" }).locator("td").nth(1)).toHaveText("3");
+  await expect(base.locator("tr", { hasText: "Hits per attack" }).locator("td").nth(1)).toHaveText("3");
+  await page.getByLabel("Skill").first().selectOption("awakened");
+  const aw = page.locator(".dps-breakdown").nth(1);
+  await expect(aw.locator("tr", { hasText: "Hits per attack" }).locator("td").nth(1)).toHaveText("6");
+  await expect(aw.locator("tr", { hasText: "Set PAD" })).toContainText("1f");
+  await expect(aw.locator("tr", { hasText: "Attack interval" })).toContainText("39f");
+});
+
+test("Tellur's 3rd shot is true damage: each shot uses its own damage type", async ({ page }) => {
+  await pickUnit(page, 2961);
+  await page.getByLabel("MR %").fill("50");
+  const steps = page.locator(".dps-breakdown").first();
+  await expect(steps).toContainText("Magic hit");
+  await expect(steps).toContainText("True-damage hit");
+  await expect(steps.locator("tr", { hasText: "Average per hit" })).toContainText("魔法, 魔法, 貫通");
+});
+
+test("possession buffs: Maize (Black) ATK +3% applies only when ticked", async ({ page }) => {
+  await pickUnit(page, 2901);
+  const atk = page.locator(".dps-result tbody tr").first().locator("td").nth(1);
+  const before = await atk.innerText();
+  const box = page.locator(".aigis-dps-extra").first();
+  await box.locator("summary").click();
+  await box.getByLabel("Maize (Black)").check();
+  await expect(atk).not.toHaveText(before);
+  await expect(page.locator(".dps-breakdown").first()).toContainText("Maize (Black) (possession)");
+});
+
+test("War God Blessing: Aeromaster Archer on-hit bonus needs a flying enemy", async ({ page }) => {
+  await pickUnit(page, 1099); // Pommier, Archer
+  await page.locator(".dps-model summary").click();
+  await page.getByLabel("Damage modifiers").selectOption("multiply");
+  const box = page.locator(".aigis-dps-extra").nth(1);
+  await box.locator("summary").click();
+  const row = box.locator("tr", { hasText: "エアロマスターアーチャー" });
+  await row.locator("input[type=checkbox]").check();
+  const steps = page.locator(".dps-breakdown").first();
+  await expect(steps).not.toContainText("エアロマスターアーチャー");
+  await page.getByLabel("Enemy is flying").check();
+  await expect(row).toContainText("applies");
+  await expect(steps).toContainText("エアロマスターアーチャー (War God Blessing): x1.1 on hit");
+});
+
 test("share link restores the whole setup", async ({ page, context }) => {
   await pickUnit(page, 2902);
   await page.getByLabel("Skill").first().selectOption("awakened");

@@ -26,6 +26,16 @@ export const KIND_LABEL: Record<ChangeKind, Text> = {
 
 export const RELEASES: Release[] = [
   {
+    date: "2026-12-04",
+    title: { en: "DPS: possession buffs and War God Blessings", ja: "DPS計算機: 所持効果と戦神の加護" },
+    entries: [
+      { kind: "feature", text: {
+        en: "DPS calculator: tick the units in your 1st barrack (possession ATK buffs, e.g. Maize (Black)) and the War God Blessings you have. Only the ones that can reach the selected unit are listed. Blessings count ATK, on-hit damage, true-damage chance, enemy DEF / MR down, enemy damage taken and post-attack delay.",
+        ja: "DPS計算機: 第一兵舎にいるユニット（所持効果の攻撃力バフ。例: 時を手繰る者マイズ）と所持している戦神の加護を選べるようになりました。選んだユニットに届くものだけを表示します。戦神の加護は攻撃力・攻撃時のダメージ・貫通確率・敵の防御力/魔法耐性低下・敵の被ダメージ・攻撃後の待ち時間に対応。",
+      } },
+    ],
+  },
+  {
     date: "2026-12-03",
     title: { en: "New home page, side navigation, quick search and hover cards", ja: "新しいホーム・サイドナビ・クイック検索・ホバーカード" },
     entries: [
