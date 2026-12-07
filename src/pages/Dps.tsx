@@ -729,6 +729,8 @@ export default function Dps() {
   // owned list (off for blessings, and for everything on a shared link)
   const [extraOn, setExtraOn] = useState<Record<string, boolean>>({});
   const [extraFromLink, setExtraFromLink] = useState(false);
+  // which of the two lists is expanded (null = open when something is ticked)
+  const [extraOpen, setExtraOpen] = useState<Record<string, boolean>>({});
   const owned = useUiStore((s) => s.collectionOwned);
   const ownedSet = useMemo(() => new Set(owned), [owned]);
   const isExtraOn = (it: ExtraItem) => extraOn[it.key]
@@ -827,7 +829,12 @@ export default function Dps() {
   // conditions unknown -> null); 291 only works while the skill is active
   const extraState = (it: ExtraItem, x: ExtraRow, withSkill: boolean, values?: Record<string, number | boolean>): Tri => {
     if (x.t === 291 && !withSkill) return false;
-    const ctx: EvalCtx = { ...ownCtx(withSkill, values), possession: true, ownerId: it.owner };
+    const base: EvalCtx = { ...ownCtx(withSkill, values), possession: true, ownerId: it.owner };
+    // a blessing's CheckUnitInBattleSomeMatch("Expression=...") class gate
+    // reaches only units that match it themselves (Vampire Hunter's night
+    // works for Vampire Hunters, not for every unit beside one)
+    const ctx: EvalCtx = { ...base, fns: { CheckUnitInBattleSomeMatch: (args) =>
+      evaluate(String(args[0] ?? "").replace(/^\s*Expression=/, ""), base) } };
     return x.exprs.reduce<Tri>((acc, e) => both(acc, evaluate(e, ctx)), true);
   };
   // ticked possession carriers whose every applying row loses its stack key
@@ -911,7 +918,12 @@ export default function Dps() {
         });
       });
     }
-    extras.forEach((it) => { if (isExtraOn(it)) it.rows.forEach((x) => x.exprs.forEach((e) => add(controlsOf(e)))); });
+    extras.forEach((it) => {
+      if (isExtraOn(it)) {
+        it.rows.forEach((x) => x.exprs.forEach((e) =>
+          add(controlsOf(e).filter((c) => !c.key.startsWith("CheckUnitInBattleSomeMatch(")))));
+      }
+    });
     return [...seen.values()];
   })();
   const valueOf = (c: Control) => vals[c.key] ?? c.def;
@@ -1192,30 +1204,32 @@ export default function Dps() {
     const shown = effs.filter((e) => showAll || effectState(e, b, bu) !== false);
     if (!shown.length) return <p className="muted small">{L("No buffs from this setup reach the selected unit.", "この設定から対象ユニットに届くバフはありません。")}</p>;
     return (
-      <table className="dps-own">
-        <tbody>
-          {shown.map((e) => {
-            const st = effectState(e, b, bu, vals);
-            const on = !isOff(b, e) && catOn[e.cat];
-            return (
-              <tr key={e.key} className={st !== true || !on ? "dps-na" : ""}>
-                <td>
-                  <input type="checkbox" checked={!isOff(b, e)} disabled={isSelf}
-                    onChange={(ev) => patchBuffer(b.id, (x) => {
-                      const off = { ...x.off, [e.key]: !ev.target.checked };
-                      if (e.legacyKey) delete off[e.legacyKey];
-                      return { ...x, off };
-                    })} />
-                </td>
-                <td><span className="dps-badge">{catLabel(e.cat, CATS.find((c) => c.k === e.cat)?.label ?? e.cat)}</span></td>
-                <td><strong>{e.value}</strong></td>
-                <td className="small">{e.label}<div className="muted"><HumanText text={e.target} /></div></td>
-                <td className="small">{st === true ? L("applies", "適用") : st === false ? L("not now", "現在は無効") : "?"}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="aigis-dps-own-wrap">
+        <table className="dps-own">
+          <tbody>
+            {shown.map((e) => {
+              const st = effectState(e, b, bu, vals);
+              const on = !isOff(b, e) && catOn[e.cat];
+              return (
+                <tr key={e.key} className={st !== true || !on ? "dps-na" : ""}>
+                  <td>
+                    <input type="checkbox" checked={!isOff(b, e)} disabled={isSelf}
+                      onChange={(ev) => patchBuffer(b.id, (x) => {
+                        const off = { ...x.off, [e.key]: !ev.target.checked };
+                        if (e.legacyKey) delete off[e.legacyKey];
+                        return { ...x, off };
+                      })} />
+                  </td>
+                  <td><span className="dps-badge">{catLabel(e.cat, CATS.find((c) => c.k === e.cat)?.label ?? e.cat)}</span></td>
+                  <td><strong>{e.value}</strong></td>
+                  <td className="small">{e.label}<div className="muted"><HumanText text={e.target} /></div></td>
+                  <td className="small">{st === true ? L("applies", "適用") : st === false ? L("not now", "現在は無効") : "?"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     );
   };
 
@@ -1334,39 +1348,41 @@ export default function Dps() {
           <h3>{L("Unit's own conditional effects", "ユニット自身の条件付き効果")}</h3>
           {own.length === 0 && <p className="muted small">{L("No conditional damage / ATK effects on this class tier.", "このクラスに条件付きのダメージ・攻撃力効果はありません。")}</p>}
           {own.length > 0 && (
-            <table className="dps-own">
-              <thead><tr><th>{L("Use", "使用")}</th><th>{L("Effect", "効果")}</th><th>{L("Value", "値")}</th><th>{L("Condition", "条件")}</th><th>{L("Active", "有効")}</th></tr></thead>
-              <tbody>
-                {own.map((e) => {
-                  const m = ownMatch(e);
-                  return (
-                    <tr key={e.key} className={m === false || ownOff[e.key] ? "dps-na" : ""}>
-                      <td><input type="checkbox" checked={!ownOff[e.key]} onChange={(ev) => setOwnOff({ ...ownOff, [e.key]: !ev.target.checked })} /></td>
-                      <td>{e.label} <span className="muted small">({e.src}, ability {e.type})</span></td>
-                      <td>
-                        {e.kind === "dmg" && `x${e.value / 100}${e.chance != null && e.chance < 100 ? ` (${e.chance}% chance)` : ""}`}
-                        {e.kind === "atk_pct" && `+${e.value}%`}
-                        {e.kind === "true_chance" && `${e.value}% true damage`}
-                        {e.kind === "pad_zero" && `${e.value}% chance PAD = 0`}
-                        {e.kind === "count" && (() => {
-                          const maxN = e.cap != null && e.value > 0 ? Math.ceil(e.cap / e.value) : 20;
-                          const n = ownCount[e.key] ?? 0;
-                          return (
-                            <label className="cg-slider">
-                              <span>+{e.value}% per {e.countLabel?.replace(/s$/, "")}{e.cap != null ? `, cap ${e.cap}%` : ""} — {e.countLabel}: <b>{n}</b></span>
-                              <input type="range" min={0} max={maxN} value={n}
-                                onChange={(ev) => setOwnCount({ ...ownCount, [e.key]: Number(ev.target.value) })} />
-                            </label>
-                          );
-                        })()}
-                      </td>
-                      <td className="small"><HumanText text={e.cond} /></td>
-                      <td>{m === true ? L("yes", "はい") : m === false ? L("no", "いいえ") : "?"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="aigis-dps-own-wrap">
+              <table className="dps-own">
+                <thead><tr><th>{L("Use", "使用")}</th><th>{L("Effect", "効果")}</th><th>{L("Value", "値")}</th><th>{L("Condition", "条件")}</th><th>{L("Active", "有効")}</th></tr></thead>
+                <tbody>
+                  {own.map((e) => {
+                    const m = ownMatch(e);
+                    return (
+                      <tr key={e.key} className={m === false || ownOff[e.key] ? "dps-na" : ""}>
+                        <td><input type="checkbox" checked={!ownOff[e.key]} onChange={(ev) => setOwnOff({ ...ownOff, [e.key]: !ev.target.checked })} /></td>
+                        <td>{e.label} <span className="muted small">({e.src}, ability {e.type})</span></td>
+                        <td>
+                          {e.kind === "dmg" && `x${e.value / 100}${e.chance != null && e.chance < 100 ? ` (${e.chance}% chance)` : ""}`}
+                          {e.kind === "atk_pct" && `+${e.value}%`}
+                          {e.kind === "true_chance" && `${e.value}% true damage`}
+                          {e.kind === "pad_zero" && `${e.value}% chance PAD = 0`}
+                          {e.kind === "count" && (() => {
+                            const maxN = e.cap != null && e.value > 0 ? Math.ceil(e.cap / e.value) : 20;
+                            const n = ownCount[e.key] ?? 0;
+                            return (
+                              <label className="cg-slider">
+                                <span>+{e.value}% per {e.countLabel?.replace(/s$/, "")}{e.cap != null ? `, cap ${e.cap}%` : ""} — {e.countLabel}: <b>{n}</b></span>
+                                <input type="range" min={0} max={maxN} value={n}
+                                  onChange={(ev) => setOwnCount({ ...ownCount, [e.key]: Number(ev.target.value) })} />
+                              </label>
+                            );
+                          })()}
+                        </td>
+                        <td className="small"><HumanText text={e.cond} /></td>
+                        <td>{m === true ? L("yes", "はい") : m === false ? L("no", "いいえ") : "?"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       )}
@@ -1382,40 +1398,46 @@ export default function Dps() {
             const list = extras.filter((it) => it.kind === kind && (showAll || itemState(it) !== false));
             const on = list.filter(isExtraOn).length;
             return (
-              <details key={kind} className="aigis-dps-extra" open={on > 0}>
+              <details key={kind} className="aigis-dps-extra" open={extraOpen[kind] ?? on > 0}
+                onToggle={(ev) => {
+                  const open = (ev.currentTarget as HTMLDetailsElement).open;
+                  if (open !== (extraOpen[kind] ?? on > 0)) setExtraOpen({ ...extraOpen, [kind]: open });
+                }}>
                 <summary>
                   {kind === "possession" ? L("Possession buffs (1st barrack)", "所持効果 (第一兵舎)") : L("War God Blessings", "戦神の加護")}
                   {" "}<span className="muted small">({on}/{list.length})</span>
                 </summary>
                 {list.length === 0 ? <p className="muted small">{L("None reach this unit.", "このユニットに届くものはありません。")}</p> : (
-                  <table className="dps-own">
-                    <tbody>
-                      {list.map((it) => {
-                        const st = itemState(it, vals);
-                        return (
-                          <tr key={it.key} className={!isExtraOn(it) || st === false ? "dps-na" : ""}>
-                            <td><input type="checkbox" aria-label={it.title} checked={isExtraOn(it)}
-                              onChange={(ev) => setExtraOn({ ...extraOn, [it.key]: ev.target.checked })} /></td>
-                            <td>
-                              {it.owner != null && <img className="aigis-dps-extra-icon" src={unitImageUrl("icon", it.owner)} alt="" loading="lazy" />}
-                              {it.owner != null ? <Link to={`/units/${it.owner}`}>{it.title}</Link> : it.title}
-                              {it.owner != null && <span className="muted small"> #{it.owner}</span>}
-                              {it.owner != null && ownedSet.has(it.owner) && <span className="muted small"> · {L("in your collection", "所持")}</span>}
-                              {overriddenBy.has(it.key) && (
-                                <div className="muted small">{L("overridden by {n} (same stack key)", "{n} が優先 (同じスタックキー)", { n: overriddenBy.get(it.key)! })}</div>
-                              )}
-                            </td>
-                            <td className="small">
-                              {it.rows.map((x, i) => (
-                                <div key={i}><strong>{extraValue(x)}</strong>{x.cond !== "always" && <span className="muted"> — <HumanText text={x.cond} /></span>}</div>
-                              ))}
-                            </td>
-                            <td className="small">{st === true ? L("applies", "適用") : st === false ? L("not now", "現在は無効") : "?"}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                  <div className="aigis-dps-own-wrap">
+                    <table className="dps-own">
+                      <tbody>
+                        {list.map((it) => {
+                          const st = itemState(it, vals);
+                          return (
+                            <tr key={it.key} className={!isExtraOn(it) || st === false ? "dps-na" : ""}>
+                              <td><input type="checkbox" aria-label={it.title} checked={isExtraOn(it)}
+                                onChange={(ev) => setExtraOn({ ...extraOn, [it.key]: ev.target.checked })} /></td>
+                              <td>
+                                {it.owner != null && <img className="aigis-dps-extra-icon" src={unitImageUrl("icon", it.owner)} alt="" loading="lazy" />}
+                                {it.owner != null ? <Link to={`/units/${it.owner}`}>{it.title}</Link> : it.title}
+                                {it.owner != null && <span className="muted small"> #{it.owner}</span>}
+                                {it.owner != null && ownedSet.has(it.owner) && <span className="muted small"> · {L("in your collection", "所持")}</span>}
+                                {overriddenBy.has(it.key) && (
+                                  <div className="muted small">{L("overridden by {n} (same stack key)", "{n} が優先 (同じスタックキー)", { n: overriddenBy.get(it.key)! })}</div>
+                                )}
+                              </td>
+                              <td className="small">
+                                {it.rows.map((x, i) => (
+                                  <div key={i}><strong>{extraValue(x)}</strong>{x.cond !== "always" && <span className="muted"> — <HumanText text={x.cond} /></span>}</div>
+                                ))}
+                              </td>
+                              <td className="small">{st === true ? L("applies", "適用") : st === false ? L("not now", "現在は無効") : "?"}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </details>
             );

@@ -239,6 +239,28 @@ test("unit names on the page link to their unit pages", async ({ page }) => {
   await expect(box.locator("a[href='/units/2688']")).toBeVisible();
 });
 
+test("class-gated blessings (some deployed unit matches) reach only that class", async ({ page }) => {
+  await pickUnit(page, 1099); // Pommier, Archer
+  const box = page.locator(".aigis-dps-extra").nth(1);
+  await box.locator("summary").click();
+  await expect(box.locator("tr", { hasText: "吸血鬼狩人の夜" })).toHaveCount(0);
+  await expect(box.locator("tr", { hasText: "セーラーズハイウェイブ" })).toHaveCount(0);
+  await pickUnit(page, 1603); // Cruz, Vampire Hunter
+  const box2 = page.locator(".aigis-dps-extra").nth(1);
+  await box2.locator("summary").click();
+  await expect(box2.locator("tr", { hasText: "吸血鬼狩人の夜" })).toHaveCount(1);
+});
+
+test("unticking the last box keeps the list open", async ({ page }) => {
+  await pickUnit(page, 2901);
+  const box = page.locator(".aigis-dps-extra").first();
+  await box.locator("summary").click();
+  await box.getByLabel("Maize (Black)").check();
+  await box.getByLabel("Maize (Black)").uncheck();
+  await expect(box).toHaveAttribute("open", "");
+  await expect(box.getByLabel("Maize (Black)")).toBeVisible();
+});
+
 test("share link restores the whole setup", async ({ page, context }) => {
   await pickUnit(page, 2902);
   await page.getByLabel("Skill").first().selectOption("awakened");
