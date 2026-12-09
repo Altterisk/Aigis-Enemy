@@ -2,6 +2,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import App from "./App";
+import { LinkBase } from "@altterisk/game-hub";
+import { LANG_BASE } from "./i18n";
 import StageList from "./pages/StageList";
 import StageDetail from "./pages/StageDetail";
 import EnemyList from "./pages/EnemyList";
@@ -32,7 +34,8 @@ if (location.hash.startsWith("#/")) history.replaceState(null, "", location.hash
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={LANG_BASE || undefined}>
+      <LinkBase base={LANG_BASE}>
       <Routes>
         <Route path="/" element={<App />}>
           <Route index element={<Home />} />
@@ -57,6 +60,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
+      </LinkBase>
     </BrowserRouter>
   </React.StrictMode>
 );

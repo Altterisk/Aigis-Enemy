@@ -26,6 +26,20 @@ export const KIND_LABEL: Record<ChangeKind, Text> = {
 
 export const RELEASES: Release[] = [
   {
+    date: "2026-12-09",
+    title: { en: "Japanese pages have their own address", ja: "日本語ページのアドレス" },
+    entries: [
+      { kind: "feature", text: {
+        en: "The Japanese site now lives under /ja/ (for example /ja/units/2963), so a shared link opens in the language it was sent in.",
+        ja: "日本語版は /ja/ 以下のアドレスになりました（例: /ja/units/2963）。共有したリンクは同じ言語で開きます。",
+      } },
+      { kind: "feature", text: {
+        en: "On a first visit the site follows your browser's language; if it prefers the other one, a line under the bar offers to switch, once.",
+        ja: "初回はブラウザの言語に合わせて表示します。別の言語が優先されている場合は、上部に一度だけ切り替えの案内が出ます。",
+      } },
+    ],
+  },
+  {
     date: "2026-12-04",
     title: { en: "DPS: possession buffs and War God Blessings", ja: "DPS計算機: 所持効果と戦神の加護" },
     entries: [

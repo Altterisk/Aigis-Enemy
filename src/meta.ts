@@ -25,6 +25,13 @@ export const SITE_NAME = site.name;
 
 export const NOT_FOUND_META: PageMeta = { title: "Page not found", description: DEFAULT_META.description, noindex: true };
 
+/** List page titles on the Japanese pages (/ja/…); descriptions stay English. */
+export const LIST_TITLE_JA: Record<string, string> = {
+  "/units": "ユニット", "/prince": "王子", "/collection": "所持", "/enemies": "敵", "/stages": "ステージ",
+  "/story": "ストーリー", "/buffs": "バフ", "/costgen": "コスト回復", "/dps": "DPS", "/team": "編成",
+  "/weather": "天候", "/artists": "絵師", "/changelog": "更新情報",
+};
+
 /** Index pages, keyed by path. */
 export const LIST_META: Record<string, PageMeta> = {
   "/units": {

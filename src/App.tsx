@@ -1,9 +1,15 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { EntityPreview, SegmentedButtons, SiteShell, homeLink, routerLinks, type NavIconName } from "@altterisk/game-hub";
+import { EntityPreview, LanguageSuggest, SegmentedButtons, SiteShell, homeLink, routerLinks, withLinkBase, type NavIconName } from "@altterisk/game-hub";
 import { loadPreview, previewKey, renderPreview, searchEntries, unitQuerySuggest } from "./hubExtras";
-import { LIST_META } from "./meta";
+import { LIST_META, LIST_TITLE_JA } from "./meta";
 import { usePageMeta } from "./usePageMeta";
-import { LANGS, hubLabels, setLang, useL, useLang, type Lang } from "./i18n";
+import { LANGS, LANG_BASE, LANG_CONFIG, hubLabels, saveLang, setLang, useL, useLang, type Lang } from "./i18n";
+
+/** The one-time language line, each in the language it offers. */
+const SUGGEST = {
+  ja: { message: "このサイトは日本語でも表示できます。", switchTo: "日本語で表示", keep: "English のまま" },
+  en: { message: "This site is also available in English.", switchTo: "Show English", keep: "日本語のまま" },
+};
 import { ChangelogDialog } from "./pages/Changelog";
 
 function LanguagePicker() {
@@ -18,9 +24,12 @@ function LanguagePicker() {
 export default function App() {
   // list pages here; detail pages and NotFound call usePageMeta themselves
   const { pathname } = useLocation();
-  usePageMeta(LIST_META[pathname.replace(/\/$/, "")] ?? null);
+  const listPath = pathname.replace(/\/$/, "");
+  const listMeta = LIST_META[listPath];
+  const lang = useLang();
+  usePageMeta(listMeta ? (lang === "ja" && LIST_TITLE_JA[listPath] ? { ...listMeta, title: LIST_TITLE_JA[listPath] } : listMeta) : null);
   const L = useL();
-  const hub = hubLabels(useLang());
+  const hub = hubLabels(lang);
   const navigate = useNavigate();
   // [href, label, icon, group]: group 0 = game data, 1 = tools
   const nav: [string, string, NavIconName, number][] = [
@@ -61,12 +70,13 @@ export default function App() {
       }}
       renderLink={routerLinks(Link, "to")}
       actions={<LanguagePicker />}
+      belowBar={<LanguageSuggest config={LANG_CONFIG} current={lang} labels={SUGGEST} onSwitch={setLang} onKeep={saveLang} />}
       barLabels={hub.bar}
       errorLabels={hub.error}
       skipLabel={hub.skip}
       footer={{
         links: [
-          { label: L("What's new", "更新情報"), href: "/changelog" },
+          { label: L("What's new", "更新情報"), href: withLinkBase(LANG_BASE, "/changelog") },
           { label: L("Source on GitHub", "ソース (GitHub)"), href: "https://github.com/Altterisk/Aigis-Enemy" },
           { label: L("Portfolio", "ポートフォリオ"), href: "https://altterisk.github.io/portfolio/" },
           { label: "Ko-fi", href: "https://ko-fi.com/altterisk" },
