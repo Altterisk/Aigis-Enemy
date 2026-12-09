@@ -226,6 +226,9 @@ export default function UnitList() {
   // the "New" ribbon needs the time, which is unknown until the page runs in a browser
   const now = useNow(3_600_000);
 
+  // filters behind "More filters"; that section opens by itself while one of them is set
+  const moreActive = genderF.length + factionF.length + raceF.length + attrF.length + seasonF.length + yearF.length
+    + summonF.length + annivF.length + traitF.length + (sInf ? 1 : 0) + (aInf ? 1 : 0);
   const activeCount = rarityF.length + positionF.length + genderF.length + factionF.length
     + raceF.length + attrF.length + seasonF.length + yearF.length + summonF.length + annivF.length + traitF.length
     + (cls ? 1 : 0) + (sInf ? 1 : 0) + (aInf ? 1 : 0);
@@ -256,7 +259,43 @@ export default function UnitList() {
 
       <QueryHelp query={query} loading={queryLoading} onPick={(v) => setParam("q", v)} />
 
-      <FilterPanel open={showFilters} onToggle={() => setShowFilters(!showFilters)} activeCount={activeCount} phoneOnly={false} labels={hub.filters}>
+      <FilterPanel open={showFilters} onToggle={() => setShowFilters(!showFilters)} activeCount={activeCount} phoneOnly={false} labels={hub.filters} more={{
+        summary: [
+          L("Skill influence", "スキル効果"), L("Ability influence", "アビリティ効果"), L("Gender", "性別"), L("Affiliation", "所属"),
+          L("Race", "種族"), L("Attribute", "属性"), L("Season", "季節"), L("Release Year", "実装年"), L("Summon pool", "召喚"),
+          L("Anniversary selection ticket", "周年記念選択チケット"), L("Traits", "特徴"),
+        ].join(", "),
+        active: moreActive,
+        content: (
+          <>
+            <FilterRow label={L("Skill influence", "スキル効果")}>
+              <ChipSearch
+                placeholder={L("Search skill influences", "スキル効果を検索")}
+                options={sInfOpts.map((i) => ({ value: String(i), label: influenceOption(i, influenceLabels?.skill) }))}
+                selected={sInf ? [sInf] : []}
+                onToggle={(v) => setParam("sInf", v === sInf ? null : v)}
+              />
+            </FilterRow>
+            <FilterRow label={L("Ability influence", "アビリティ効果")}>
+              <ChipSearch
+                placeholder={L("Search ability influences", "アビリティ効果を検索")}
+                options={aInfOpts.map((i) => ({ value: String(i), label: influenceOption(i, influenceLabels?.ability) }))}
+                selected={aInf ? [aInf] : []}
+                onToggle={(v) => setParam("aInf", v === aInf ? null : v)}
+              />
+            </FilterRow>
+            <CheckboxGroup title={L("Gender", "性別")} options={genderOpts(L)} selected={genderF} onToggle={(v) => toggleCsv("gender", genderF, v)} />
+            <CheckboxGroup title={L("Affiliation", "所属")} options={factionOpts} selected={factionF} onToggle={(v) => toggleCsv("faction", factionF, v)} />
+            <CheckboxGroup title={L("Race", "種族")} options={raceOpts} selected={raceF} onToggle={(v) => toggleCsv("race", raceF, v)} />
+            <CheckboxGroup title={L("Attribute", "属性")} options={attrOpts} selected={attrF} onToggle={(v) => toggleCsv("attr", attrF, v)} />
+            <CheckboxGroup title={L("Season", "季節")} options={seasonOpts} selected={seasonF} onToggle={(v) => toggleCsv("season", seasonF, v)} />
+            <CheckboxGroup title={L("Release Year", "実装年")} options={yearOpts} selected={yearF} onToggle={(v) => toggleCsv("year", yearF, v)} />
+            <CheckboxGroup title={L("Summon pool", "召喚")} options={summonOpts(L)} selected={summonF} onToggle={(v) => toggleCsv("summon", summonF, v)} />
+            <CheckboxGroup title={L("Anniversary selection ticket", "周年記念選択チケット")} options={annivLabels(annivOpts, L)} selected={annivF} onToggle={(v) => toggleCsv("anniv", annivF, v)} />
+            <CheckboxGroup title={L("Traits", "特徴")} options={traitOpts(L)} selected={traitF} onToggle={(v) => toggleCsv("trait", traitF, v)} />
+          </>
+        ),
+      }}>
         <FilterRow label={L("Class", "クラス")}>
           <ChipSearch
             placeholder={L("Search classes", "クラスを検索")}
@@ -265,33 +304,8 @@ export default function UnitList() {
             onToggle={(v) => setParam("cls", v === cls ? null : v)}
           />
         </FilterRow>
-        <FilterRow label={L("Skill influence", "スキル効果")}>
-          <ChipSearch
-            placeholder={L("Search skill influences", "スキル効果を検索")}
-            options={sInfOpts.map((i) => ({ value: String(i), label: influenceOption(i, influenceLabels?.skill) }))}
-            selected={sInf ? [sInf] : []}
-            onToggle={(v) => setParam("sInf", v === sInf ? null : v)}
-          />
-        </FilterRow>
-        <FilterRow label={L("Ability influence", "アビリティ効果")}>
-          <ChipSearch
-            placeholder={L("Search ability influences", "アビリティ効果を検索")}
-            options={aInfOpts.map((i) => ({ value: String(i), label: influenceOption(i, influenceLabels?.ability) }))}
-            selected={aInf ? [aInf] : []}
-            onToggle={(v) => setParam("aInf", v === aInf ? null : v)}
-          />
-        </FilterRow>
         <CheckboxGroup title={L("Rarity", "レア度")} options={rarityOpts} selected={rarityF} onToggle={(v) => toggleCsv("rarity", rarityF, v)} />
         <CheckboxGroup title={L("Position", "配置")} options={positionOpts(L)} selected={positionF} onToggle={(v) => toggleCsv("position", positionF, v)} />
-        <CheckboxGroup title={L("Gender", "性別")} options={genderOpts(L)} selected={genderF} onToggle={(v) => toggleCsv("gender", genderF, v)} />
-        <CheckboxGroup title={L("Affiliation", "所属")} options={factionOpts} selected={factionF} onToggle={(v) => toggleCsv("faction", factionF, v)} />
-        <CheckboxGroup title={L("Race", "種族")} options={raceOpts} selected={raceF} onToggle={(v) => toggleCsv("race", raceF, v)} />
-        <CheckboxGroup title={L("Attribute", "属性")} options={attrOpts} selected={attrF} onToggle={(v) => toggleCsv("attr", attrF, v)} />
-        <CheckboxGroup title={L("Season", "季節")} options={seasonOpts} selected={seasonF} onToggle={(v) => toggleCsv("season", seasonF, v)} />
-        <CheckboxGroup title={L("Release Year", "実装年")} options={yearOpts} selected={yearF} onToggle={(v) => toggleCsv("year", yearF, v)} />
-        <CheckboxGroup title={L("Summon pool", "召喚")} options={summonOpts(L)} selected={summonF} onToggle={(v) => toggleCsv("summon", summonF, v)} />
-        <CheckboxGroup title={L("Anniversary selection ticket", "周年記念選択チケット")} options={annivLabels(annivOpts, L)} selected={annivF} onToggle={(v) => toggleCsv("anniv", annivF, v)} />
-        <CheckboxGroup title={L("Traits", "特徴")} options={traitOpts(L)} selected={traitF} onToggle={(v) => toggleCsv("trait", traitF, v)} />
         {activeCount > 0 && (
           <button
             className="filter-clear-btn"

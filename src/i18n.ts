@@ -100,7 +100,7 @@ export function hubLabels(lang: Lang) {
     ? { first: "« 最初", prev: "‹ 前", next: "次 ›", last: "最後 »", page: (p, n) => `${p} / ${n} ページ`, jump: "ページへ移動" } : undefined;
   const load: Partial<LoadStateLabels> | undefined = ja ? { loading: "読み込み中…", error: "データを読み込めませんでした。", retry: "再試行" } : undefined;
   const toolbar: Partial<ListToolbarLabels> | undefined = ja ? { clearFilters: "絞り込みを解除" } : undefined;
-  const filters: Partial<FilterPanelLabels> | undefined = ja ? { filters: "絞り込み", show: "絞り込みを表示", hide: "絞り込みを隠す" } : undefined;
+  const filters: Partial<FilterPanelLabels> | undefined = ja ? { filters: "絞り込み", show: "絞り込みを表示", hide: "絞り込みを隠す", more: "その他の絞り込み", fewer: "絞り込みを減らす" } : undefined;
   const settings: Partial<SettingsLabels> | undefined = ja ? {
     title: "設定", close: "閉じる",
     motion: "アニメーション", motionHint: "回転する枠、演出、ページの切り替え。",

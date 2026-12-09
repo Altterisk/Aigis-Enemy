@@ -42,6 +42,10 @@ export const RELEASES: Release[] = [
         ja: "設定 (上部の歯車) に言語、アニメーション、ハイコントラスト、内部IDの表示切り替え。アニメーションなどの設定は他のハブサイトと共通です。",
       } },
       { kind: "feature", text: {
+        en: "Unit list: Class, Rarity and Position come first; the other filters are under More filters, which opens by itself when one of them is set.",
+        ja: "ユニット一覧: クラス・レア度・配置を先に表示し、他の絞り込みは「その他の絞り込み」にまとめました (使用中は自動で開きます)。",
+      } },
+      { kind: "feature", text: {
         en: "A unit opened from the unit list has Previous / Next (and the ← → keys) through that list in its order, and a way back to where you left it.",
         ja: "一覧から開いたユニットページに「前へ・次へ」(← → キー) と一覧へ戻るリンク。一覧の並び順のまま移動できます。",
       } },
