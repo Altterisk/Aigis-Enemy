@@ -1,10 +1,11 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useUnits, useUnitInfluenceLabels, useLocalisation, useEventInfo, loadJSONFile, tagName } from "../data";
 import { canDeploy, deployExpression } from "../deployRule";
 import { UnitIndexTile } from "../unitTile";
 import { UnitImage } from "../components";
-import { CheckboxGroup, ChipSearch, EmptyState, FilterChip, FilterPanel, FilterRow, ListToolbar, Pager, SearchBox, UnitGrid } from "@altterisk/game-hub";
+import { CheckboxGroup, ChipSearch, EmptyState, FilterChip, FilterPanel, FilterRow, ListToolbar, Pager, SearchBox, UnitGrid, useListContext } from "@altterisk/game-hub";
+import { useNow } from "@altterisk/game-hub/time";
 import { useUiStore } from "../store";
 import type { BuffRow, Stage, UnitIndexEntry, UnitInfluenceLabel, TagMentions } from "../types";
 import { compileQuery } from "@altterisk/game-hub";
@@ -26,6 +27,9 @@ function influenceOption(
 
 // a stage name without its %c[rrggbb] colour codes
 const plainName = (s: string) => s.replace(/%c\[[0-9a-fA-F]{6}\]/g, "");
+
+/** The unit list's saved order, read by the unit pages for previous / next. */
+export const UNIT_LIST_KEY = "units";
 
 export default function UnitList() {
   const { loading, units } = useUnits();
@@ -215,6 +219,13 @@ export default function UnitList() {
     rarityF, positionF, genderF, factionF, raceF, attrF, seasonF, yearF, summonF, annivF, traitF, bondQuest,
   ]);
 
+  // the whole filtered order (every page), for previous / next on the unit pages
+  const { pathname, search } = useLocation();
+  const filteredIds = useMemo(() => filtered.map((u) => u.id), [filtered]);
+  useListContext(UNIT_LIST_KEY, filteredIds, pathname + search, !loading && !!units);
+  // the "New" ribbon needs the time, which is unknown until the page runs in a browser
+  const now = useNow(3_600_000);
+
   const activeCount = rarityF.length + positionF.length + genderF.length + factionF.length
     + raceF.length + attrF.length + seasonF.length + yearF.length + summonF.length + annivF.length + traitF.length
     + (cls ? 1 : 0) + (sInf ? 1 : 0) + (aInf ? 1 : 0);
@@ -372,7 +383,7 @@ export default function UnitList() {
       <div className="aigis-unit-list-wrap">
         <UnitGrid density="icon" className="aigis-unit-list-grid">
           {shown.map((u) => (
-            <UnitIndexTile key={u.id} u={u} compact />
+            <UnitIndexTile key={u.id} u={u} compact now={now} />
           ))}
         </UnitGrid>
       </div>

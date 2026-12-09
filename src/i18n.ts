@@ -7,6 +7,7 @@ import { createPersisted } from "@altterisk/game-hub/persist";
 import { languageBase, languagePath, splitLanguagePath, type LanguageConfig } from "@altterisk/game-hub";
 import type {
   HubBarLabels, HubFooterLabels, ErrorBoundaryLabels, PagerLabels, LoadStateLabels, ListToolbarLabels, FilterPanelLabels,
+  SettingsLabels, UnitNeighborsLabels,
 } from "@altterisk/game-hub";
 
 export type Lang = "en" | "ja";
@@ -100,7 +101,23 @@ export function hubLabels(lang: Lang) {
   const load: Partial<LoadStateLabels> | undefined = ja ? { loading: "読み込み中…", error: "データを読み込めませんでした。", retry: "再試行" } : undefined;
   const toolbar: Partial<ListToolbarLabels> | undefined = ja ? { clearFilters: "絞り込みを解除" } : undefined;
   const filters: Partial<FilterPanelLabels> | undefined = ja ? { filters: "絞り込み", show: "絞り込みを表示", hide: "絞り込みを隠す" } : undefined;
-  return { bar, footer, error, pager, load, toolbar, filters, skip: ja ? "本文へ移動" : undefined, clearSearch: ja ? "検索をクリア" : undefined };
+  const settings: Partial<SettingsLabels> | undefined = ja ? {
+    title: "設定", close: "閉じる",
+    motion: "アニメーション", motionHint: "回転する枠、演出、ページの切り替え。",
+    motionSystem: "端末の設定に従う", motionReduce: "減らす", motionFull: "すべて",
+    sound: "音量", master: "全体", voice: "ボイス", music: "BGM",
+    feedback: "フィードバック", feedbackHint: "不具合、データの誤り、ご提案など。", feedbackButton: "フィードバックを送る",
+    display: "表示", ids: "内部ID", idsHint: "一覧やページ見出しのユニット番号・ID。",
+    contrast: "ハイコントラスト", contrastHint: "補助テキストと罫線を明るくし、背景の絵を消します。",
+    on: "オン", off: "オフ", version: (v) => `バージョン ${v}`,
+  } : undefined;
+  const neighbors: Partial<UnitNeighborsLabels> | undefined = ja
+    ? { nav: "この一覧のユニット", prev: "前へ", next: "次へ", back: "一覧へ戻る", of: (i, n) => `${i} / ${n}` } : undefined;
+  return {
+    bar, footer, error, pager, load, toolbar, filters, settings, neighbors,
+    settingsButton: ja ? "設定" : undefined,
+    skip: ja ? "本文へ移動" : undefined, clearSearch: ja ? "検索をクリア" : undefined,
+  };
 }
 
 export const useHubLabels = () => hubLabels(useLang());

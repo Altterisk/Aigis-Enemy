@@ -4,13 +4,17 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { prerender } from "./prerender.js";
-import { languageInitScript } from "@altterisk/game-hub";
+import { languageInitScript, settingsInitScript } from "@altterisk/game-hub";
 import { LANG_CONFIG } from "./src/i18n.ts";
 
-// before the first paint: a reader who chose Japanese, or whose browser prefers it, moves to /ja/ (never crawlers)
+// before the first paint: motion, internal ids and high contrast from Settings; then a reader who chose Japanese, or
+// whose browser prefers it, moves to /ja/ (never crawlers)
 const languageInit = () => ({
   name: "language-init",
-  transformIndexHtml: () => [{ tag: "script", children: languageInitScript(LANG_CONFIG), injectTo: "head" }],
+  transformIndexHtml: () => [
+    { tag: "script", children: settingsInitScript, injectTo: "head" },
+    { tag: "script", children: languageInitScript(LANG_CONFIG), injectTo: "head" },
+  ],
 });
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -47,4 +51,6 @@ export default defineConfig({
   plugins: [react(), serveUnitImages(BASE), languageInit(), prerender()],
   // Served on the custom domain https://aigis.altterisk.cc/ (see public/CNAME)
   base: BASE,
+  // shown at the foot of Settings and sent with feedback
+  define: { __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)) },
 });

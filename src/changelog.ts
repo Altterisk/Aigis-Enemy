@@ -37,6 +37,26 @@ export const RELEASES: Release[] = [
         en: "On a first visit the site follows your browser's language; if it prefers the other one, a line under the bar offers to switch, once.",
         ja: "初回はブラウザの言語に合わせて表示します。別の言語が優先されている場合は、上部に一度だけ切り替えの案内が出ます。",
       } },
+      { kind: "feature", text: {
+        en: "Settings (the gear in the bar) holds the language, plus motion, high contrast and a switch to hide internal IDs; these apply on every hub site.",
+        ja: "設定 (上部の歯車) に言語、アニメーション、ハイコントラスト、内部IDの表示切り替え。アニメーションなどの設定は他のハブサイトと共通です。",
+      } },
+      { kind: "feature", text: {
+        en: "A unit opened from the unit list has Previous / Next (and the ← → keys) through that list in its order, and a way back to where you left it.",
+        ja: "一覧から開いたユニットページに「前へ・次へ」(← → キー) と一覧へ戻るリンク。一覧の並び順のまま移動できます。",
+      } },
+      { kind: "feature", text: {
+        en: "Units released in the last 14 days carry a New ribbon in the unit list, and the menu marks updates you have not read.",
+        ja: "実装から14日以内のユニットに「新着」リボン。未読の更新があるとメニューに印が付きます。",
+      } },
+      { kind: "feature", text: {
+        en: "Rate-up banners on the home page show a bar of the time left.",
+        ja: "ホームのピックアップに残り時間のバーを表示。",
+      } },
+      { kind: "feature", text: {
+        en: "English titles use a serif typeface, and the game's art sits faintly under the top of each page (off with High contrast).",
+        ja: "各ページの上部にゲームの絵をうっすら表示します (ハイコントラストではオフ)。",
+      } },
     ],
   },
   {
@@ -336,3 +356,21 @@ const hadSiteData = (() => {
 // a visitor with no seen record and no other site data has nothing to catch up on
 export const isFreshVisitor = () => seen.isFresh() && !hadSiteData;
 export const useShouldShow = seen.useShouldShow;
+
+// every key a release has had, newest first: one per entry count, from the current count down
+const releaseKeys = RELEASES.map((r) =>
+  Array.from({ length: r.entries.length }, (_, i) => `changelog:${r.date}#${r.entries.length - i}`));
+const allKeys = releaseKeys.flat();
+
+/** Releases the visitor has not seen, for the menu badge: those above the newest one seen, plus that one when
+ *  entries were added to it since (none on a first visit). */
+export function useUnseenReleases(): number {
+  const before = seen.useUnseenCount(allKeys);
+  let start = 0;
+  for (let i = 0; i < releaseKeys.length; i++) {
+    const n = releaseKeys[i].length;
+    if (before < start + n) return i + (before > start ? 1 : 0);
+    start += n;
+  }
+  return RELEASES.length;
+}

@@ -66,6 +66,7 @@ test("translated event dialogue shows English over the Japanese, Japanese mode k
   await expect(line.locator(".dlg-name")).toHaveText("Cloris");
   await expect(line.locator(".dlg-text [title='machine translated']")).toContainText("monsters");
   await expect(line.locator(".dlg-text .speech-jp")).toContainText("この数の魔物を倒すなんて");
+  await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: "日本語" }).click();
   await expect(line.locator(".dlg-text [title='machine translated']")).toHaveCount(0);
 });

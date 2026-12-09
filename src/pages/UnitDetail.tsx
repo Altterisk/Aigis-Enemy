@@ -7,7 +7,8 @@ import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom"
 import { tagName, useUnitDetail, useUnitInfluenceLabels, useLocalisation, useTexts, usePrinceTitles, useWarGodBlessings, usePossessionBuffs, useUnits, useMissiles, useAbilityConfigs, useUnitSpeech, unitImageUrl, unitAnimUrl, affectionStat, useExprNames } from "../data";
 import { UnitImage, UnitIconLink, missileText, fillLabel, HumanText, fmtFrames, ColorCodedText, routerLink, plainConditionText } from "../components";
 import { humanize, recipientPhrase } from "../humanize";
-import { Breadcrumbs, InfoBox, Lightbox, MetaChip, MetaChips, PageHeader, Panel, StatRows, TabPanel, UrlTabs, tabParam } from "@altterisk/game-hub";
+import { Breadcrumbs, InfoBox, Lightbox, MetaChip, MetaChips, PageHeader, Panel, StatRows, TabPanel, UnitNeighbors, UrlTabs, tabParam } from "@altterisk/game-hub";
+import { UNIT_LIST_KEY } from "./UnitList";
 import type { RenderLink } from "@altterisk/game-hub";
 import { searchParamsAdapter } from "@altterisk/game-hub/filters";
 import { influenceSelectionRule } from "../influenceLabels";
@@ -17,7 +18,7 @@ const STACK_KEY_TITLE = "Rows of this effect with the same stack key do not stac
 import { useUiStore } from "../store";
 import { LIST_META, NOT_FOUND_META, unitMeta } from "../meta";
 import { usePageMeta } from "../usePageMeta";
-import { altName, gameName, rarityName, useL, type Pick } from "../i18n";
+import { altName, gameName, rarityName, useHubLabels, useL, type Pick } from "../i18n";
 import type {
   Unit,
   UnitClass,
@@ -2470,6 +2471,8 @@ export default function UnitDetail() {
   usePageMeta(loading ? LIST_META["/units"] : unit ? unitMeta(unit, baseClass && (loc?.classes[baseClass] || baseClass)) : NOT_FOUND_META);
   const [galleryAt, setGalleryAt] = useState<number | null>(null);
   const L = useL();
+  const hub = useHubLabels();
+  const navigate = useNavigate();
 
   if (loading) return <p className="loading">{L("Loading…", "読み込み中…")}</p>;
   if (!unit) {
@@ -2591,6 +2594,8 @@ export default function UnitDetail() {
         renderLink={crumbLink}
         items={[unit.prince ? { label: L("Prince", "王子"), href: "/prince" } : { label: L("Units", "ユニット"), href: "/units" }, { label: displayName }]}
       />
+      <UnitNeighbors listKey={UNIT_LIST_KEY} id={unit.id} hrefFor={(n) => `/units/${n}`} navigate={navigate} renderLink={routerLink}
+        titleFor={(n) => { const x = unitIndex.byId?.get(Number(n)); return x ? gameName(x.name_en, x.name) : undefined; }} labels={hub.neighbors} />
 
       <PageHeader
         art={<UnitImage kind="icon" id={unit.id} tier={tier} alt="" />}

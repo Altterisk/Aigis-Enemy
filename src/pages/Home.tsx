@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { FallbackImage, HomeHero, SectionHead, SectionTiles, type SectionTileArt } from "@altterisk/game-hub";
+import { TimeLeft } from "@altterisk/game-hub/time";
 import {
   bannerUrl, storyBgUrl, summonBannerUrl, unitImageUrl, useCurrentMissions, useCurrentSummons, useEventInfo,
   useLocalisation, useUnits,
@@ -8,7 +9,7 @@ import {
 import { UnitImage, routerLink } from "../components";
 import { CARD_SCENES, DEFAULT_SCENE, HERO_SCENE, HERO_UNIT } from "../homeArt";
 import type { UnitIndexEntry } from "../types";
-import { altName, gameName, rarityName, useL, type Pick } from "../i18n";
+import { altName, gameName, rarityName, useL, useLang, type Pick } from "../i18n";
 import type { CurrentSummon } from "../data";
 
 const sections = (L: Pick) => [
@@ -52,12 +53,6 @@ function shortTime(time: string): string {
   return m ? `${Number(m[1])}/${Number(m[2])} ${m[3]}` : time;
 }
 
-function timeLeft(ms: number, L: Pick): string {
-  const h = Math.floor(ms / 3_600_000);
-  return h >= 24 ? L("{d}d {h}h", "{d}日{h}時間", { d: Math.floor(h / 24), h: h % 24 })
-    : L("{h}h {m}m", "{h}時間{m}分", { h, m: Math.floor((ms % 3_600_000) / 60_000) });
-}
-
 function UnitTile({ u, loc }: { u: UnitIndexEntry; loc: ReturnType<typeof useLocalisation> }) {
   return (
     <Link to={`/units/${u.id}`} className="home-unit-tile">
@@ -80,6 +75,7 @@ export default function Home() {
   const { units, byId } = useUnits();
   const loc = useLocalisation();
   const L = useL();
+  const timeUnits = useLang() === "ja" ? { d: "日", h: "時間", m: "分" } : undefined;
 
   const now = Date.now();
   const isOpen = (s: CurrentSummon) => jst(s.open) <= now && (!s.close || now <= jst(s.close));
@@ -166,7 +162,8 @@ export default function Home() {
                   <div className="home-summon-head">
                     {current.title && <h3 className="home-summon-title">{current.title}</h3>}
                     {current.close && (
-                      <span className="home-summon-left">{L("ends in {t}", "残り{t}", { t: timeLeft(jst(current.close) - now, L) })}</span>
+                      <TimeLeft className="home-summon-left" window={{ start: jst(current.open), end: jst(current.close) }} units={timeUnits}
+                        labels={{ left: (x) => L("ends in {t}", "残り{t}", { t: x }) }} />
                     )}
                   </div>
                   <ol className="home-rotations">

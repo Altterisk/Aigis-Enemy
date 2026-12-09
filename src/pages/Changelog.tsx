@@ -67,6 +67,8 @@ export default function Changelog() {
   const L = useL();
   const lang = useLang();
   const releases = useReleases();
+  // reading the page counts as seeing the latest release: the menu badge and the popup go away
+  useEffect(() => { restoreSeen(); markSeen(latestKey()); }, []);
   return (
     <div className="changelog-page">
       <h2>{L("What's new", "更新情報")}</h2>

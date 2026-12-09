@@ -667,6 +667,10 @@ a.meta-chip:hover { border-color: var(--accent); text-decoration: none; color: v
      draw each cell's own edge independently, avoiding that T-junction bug. */
   border-collapse: separate;
   border-spacing: 0;
+  /* wider than the room beside the floated infobox on mid-size screens: scroll inside the panel, never under the box */
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
 }
 .unit-stat-table th, .unit-stat-table td { border-right: 1px solid var(--line); }
 .unit-stat-table th:last-child, .unit-stat-table td:last-child { border-right: none; }
@@ -904,7 +908,8 @@ a.meta-chip:hover { border-color: var(--accent); text-decoration: none; color: v
 .home-summon-body { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .home-summon-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .home-summon-body h3.home-summon-title { margin: 0; border: none; padding: 0; font-size: 17px; }
-.home-summon-left { color: var(--accent); font-size: 13px; font-weight: 700; }
+/* the time-left bar beside a banner title */
+.home-summon-left { display: flex; }
 .home-rotations {
   list-style: none;
   margin: 0;
