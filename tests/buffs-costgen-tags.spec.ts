@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import fs from "fs";
+import { receiverTraits } from "../src/condEval";
 
 test("buff ranking renders groups and switches stat tabs", async ({ page }) => {
   await page.goto("/buffs");
@@ -52,6 +53,42 @@ test("buff ranking filters rows by a concrete target affiliation and keeps it in
   await page.reload();
   await page.getByRole("button", { name: /receiver conditions/ }).click();
   await expect(affiliation.locator("input").first()).toBeChecked();
+});
+
+test("receiver conditions resolve to the gender and placement they single out", () => {
+  const traits = (expr: string) => [...receiverTraits(expr)].sort();
+  expect(traits("GetGender() == 0;")).toEqual(["Male"]);
+  expect(traits("(GetGender() == 1 && IsToken() == 0) || IsOwnerUnit() || IsPrince();")).toEqual(["Female"]);
+  expect(traits("IsVanguard() || IsClassType(187,1187);")).toEqual(["melee"]);
+  expect(traits("!IsVanguard();")).toEqual(["ranged"]);
+  expect(traits("!IsRearguard();")).toEqual(["melee"]);
+  expect(traits("((IsRearguard()|| IsClassType(180,188));&& GetGender() == 1 && IsToken() == 0) || IsPrince();"))
+    .toEqual(["Female", "ranged"]);
+  expect(traits("IsAssign(\"王国\");")).toEqual([]);
+  expect(traits("")).toEqual([]);
+});
+
+test("receiver conditions filter by gender and placement and keep them in the URL", async ({ page }) => {
+  await page.goto("/buffs");
+  await page.getByRole("button", { name: "receiver conditions ▼" }).click();
+  const panel = page.locator(".buff-target-panel");
+  const targets = page.locator(".buff-table tbody tr td:nth-child(4)");
+  await panel.getByRole("group", { name: "Gender" }).locator("label", { hasText: /^Female$/ }).click();
+  await expect(page).toHaveURL(/targetGender=Female/);
+  await expect(targets.first()).toBeVisible();
+  for (const text of await targets.allTextContents()) expect(text).toMatch(/female/i);
+
+  await panel.getByRole("group", { name: "Placement" }).locator("label", { hasText: /^Melee$/ }).click();
+  await expect(page).toHaveURL(/targetPlace=melee/);
+  // Teeny's skill raises the ATK of female melee allies
+  await expect(page.locator(".buff-table a[href='/units/523']").first()).toBeVisible();
+  for (const text of await targets.allTextContents()) expect(text).toMatch(/female.*melee|melee.*female/i);
+
+  await page.reload();
+  await page.getByRole("button", { name: /receiver conditions.*\(2\)/ }).click();
+  await expect(panel.locator("input:checked")).toHaveCount(2);
+  await panel.getByRole("button", { name: "clear target filters" }).click();
+  await expect(page).not.toHaveURL(/targetGender|targetPlace/);
 });
 
 test("receiver chips split unconditional, conditional and token-only buffs", async ({ page }) => {

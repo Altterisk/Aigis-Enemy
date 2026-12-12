@@ -8,8 +8,8 @@ import type { BuffRow, InfluenceSelectionRule, UnitInfluenceLabel } from "../typ
 import { influenceSelectionRule } from "../influenceLabels";
 import { stackKey } from "../influenceProse";
 import { ABILITY_MULTIPLIER_PCT, SKILL_ADDITIVE_PCT, isReduction, isSetPad } from "../buffValue";
-import { evaluate, type EvalCtx } from "../condEval";
-import { useUnitFilters } from "../unitFilters";
+import { evaluate, receiverTraits, type EvalCtx, type ReceiverTrait } from "../condEval";
+import { genderOpts, positionOpts, useUnitFilters } from "../unitFilters";
 import { GRP_NOTE, groupName } from "../buffGroups";
 import { gameName, getLang, useL } from "../i18n";
 
@@ -197,12 +197,15 @@ export default function Buffs() {
     return value ? value.split(",").filter(Boolean) : [];
   };
   const targetScope = csv("targetScope");
+  const targetGender = csv("targetGender");
+  const targetPlace = csv("targetPlace");
   const targetFaction = csv("targetFaction");
   const targetRace = csv("targetRace");
   const targetAttr = csv("targetAttr");
   const targetSeason = csv("targetSeason");
   const targetClass = csv("targetClass");
-  const targetFilterCount = targetFaction.length + targetRace.length
+  const targetFilterCount = targetGender.length + targetPlace.length
+    + targetFaction.length + targetRace.length
     + targetAttr.length + targetSeason.length + targetClass.length;
   // the unit list's filters, applied to the unit that GIVES the buff (?g<key>=...)
   const giver = useUnitFilters(units, loc, params, setParams, "g", L("Giving unit", "付与するユニット"));
@@ -228,8 +231,10 @@ export default function Buffs() {
   const targetOptions = useMemo(() => {
     const tagValues = new Set<string>();
     const classValues = new Set<string>();
+    const traits = new Set<string>();
     (rows || []).forEach((row) => {
       if (row.stat !== stat) return;
+      receiverTraits(row.tr).forEach((trait) => traits.add(trait));
       const target = rowTarget(row);
       for (const match of target.matchAll(/\[\[tag:([^\]]+)\]\]/g)) tagValues.add(match[1]);
       for (const match of target.matchAll(/\[\[class:([^\]]+)\]\]/g)) classValues.add(match[1]);
@@ -251,6 +256,8 @@ export default function Buffs() {
         .map((value) => ({ value, label: translations?.[value] || value }))
         .sort((a, b) => a.label.localeCompare(b.label));
     return {
+      genders: genderOpts(L).filter((o) => traits.has(o.value)),
+      places: positionOpts(L).filter((o) => traits.has(o.value)),
       factions: options(factions, loc?.races),
       races: options(races, loc?.races),
       attrs: options(attrs, loc?.tags),
@@ -262,6 +269,9 @@ export default function Buffs() {
   const targetMatches = (row: BuffRow): boolean => {
     if (giver.activeCount && !giver.matches(byId?.get(row.u))) return false;
     if (targetScope.length && !targetScope.includes(receiverOf(row))) return false;
+    const hasTrait = (values: string[]) => values.some((value) => receiverTraits(row.tr).has(value as ReceiverTrait));
+    if (targetGender.length && !hasTrait(targetGender)) return false;
+    if (targetPlace.length && !hasTrait(targetPlace)) return false;
     const target = rowTarget(row);
     const hasTag = (values: string[]) => values.some((value) => target.includes(`[[tag:${value}]]`));
     if (targetFaction.length && !hasTag(targetFaction)) return false;
@@ -282,7 +292,7 @@ export default function Buffs() {
       set.add(r.u);
     });
     return by;
-  }, [rows, targetScope, targetFaction, targetRace, targetAttr, targetSeason, targetClass, giver.matches, byId, namesReady]);
+  }, [rows, targetScope, targetGender, targetPlace, targetFaction, targetRace, targetAttr, targetSeason, targetClass, giver.matches, byId, namesReady]);
   const groupKey = (r: BuffRow) => r.grp ?? `${r.ns}:${r.t}`;
 
   // every group for the selected stat, each ranked by cap value, one row
@@ -347,7 +357,7 @@ export default function Buffs() {
         return { k, grp, nsK, t, rule, ranked, tiers, keys };
       })
       .sort((a, b) => b.ranked.length - a.ranked.length);
-  }, [rows, stat, targetScope, targetFaction, targetRace, targetAttr, targetSeason, targetClass, giver.matches, byId, namesReady]);
+  }, [rows, stat, targetScope, targetGender, targetPlace, targetFaction, targetRace, targetAttr, targetSeason, targetClass, giver.matches, byId, namesReady]);
 
   // units per receiver kind for the selected effect, under every other filter
   const receiverCounts = useMemo(() => {
@@ -422,6 +432,8 @@ export default function Buffs() {
         <span className="hub-toolbar__end hub-muted hub-small">{L("{n} effect types", "効果 {n} 種", { n: groups.length })}</span>
         {showTargetFilters && (
           <div className="buff-target-panel">
+            <CheckboxGroup className="filter-group" title={L("Gender", "性別")} options={targetOptions.genders} selected={targetGender} onToggle={(v) => toggleTarget("targetGender", targetGender, v)} />
+            <CheckboxGroup className="filter-group" title={L("Placement", "配置")} options={targetOptions.places} selected={targetPlace} onToggle={(v) => toggleTarget("targetPlace", targetPlace, v)} />
             <CheckboxGroup className="filter-group" title={L("Affiliation", "所属")} options={targetOptions.factions} selected={targetFaction} onToggle={(v) => toggleTarget("targetFaction", targetFaction, v)} />
             <CheckboxGroup className="filter-group" title={L("Race", "種族")} options={targetOptions.races} selected={targetRace} onToggle={(v) => toggleTarget("targetRace", targetRace, v)} />
             <CheckboxGroup className="filter-group" title={L("Attribute", "属性")} options={targetOptions.attrs} selected={targetAttr} onToggle={(v) => toggleTarget("targetAttr", targetAttr, v)} />
@@ -432,7 +444,7 @@ export default function Buffs() {
                 className="hub-btn hub-btn--sm hub-btn--ghost"
                 onClick={() => {
                   const next = new URLSearchParams(params);
-                  ["targetFaction", "targetRace", "targetAttr", "targetSeason", "targetClass"]
+                  ["targetGender", "targetPlace", "targetFaction", "targetRace", "targetAttr", "targetSeason", "targetClass"]
                     .forEach((key) => next.delete(key));
                   setParams(next, { replace: true });
                 }}

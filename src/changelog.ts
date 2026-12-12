@@ -26,6 +26,16 @@ export const KIND_LABEL: Record<ChangeKind, Text> = {
 
 export const RELEASES: Release[] = [
   {
+    date: "2026-12-12",
+    title: { en: "Buffs: receiver gender and placement", ja: "バフ: 対象の性別と配置" },
+    entries: [
+      { kind: "feature", text: {
+        en: "Buffs: the receiver conditions can be filtered by gender (female / male) and placement (melee / ranged), to find buffs aimed at those units.",
+        ja: "バフ: 「対象の条件」を性別 (女性・男性) と配置 (近接・遠距離) で絞り込めるようになりました。",
+      } },
+    ],
+  },
+  {
     date: "2026-12-09",
     title: { en: "Japanese pages have their own address", ja: "日本語ページのアドレス" },
     entries: [

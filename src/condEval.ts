@@ -246,5 +246,54 @@ export function evaluate(src: string, ctx: EvalCtx): Tri {
   return truth(orExpr());
 }
 
+export type ReceiverTrait = "Female" | "Male" | "melee" | "ranged";
+
+const TRAIT_PAIRS: { names: RegExp; traits: [ReceiverTrait, ReceiverTrait]; values: [Record<string, number>, Record<string, number>] }[] = [
+  { names: /\b(?:GetGender|IsGender)\(/, traits: ["Female", "Male"], values: [{ gender: 1 }, { gender: 0 }] },
+  { names: /\b(?:IsVanguard|IsRearguard)\(/, traits: ["melee", "ranged"],
+    values: [{ IsVanguard: 1, IsRearguard: 0 }, { IsVanguard: 0, IsRearguard: 1 }] },
+];
+
+const receiverTraitCache = new Map<string, Set<ReceiverTrait>>();
+
+// The genders / placement types a receiver condition singles out. A trait is
+// listed when, with every other call in the condition held at some same value,
+// the condition lets that trait through and rejects its opposite:
+// "!IsVanguard()" -> ranged, "GetGender() == 1 || IsPrince()" -> Female.
+export function receiverTraits(expr?: string | null): Set<ReceiverTrait> {
+  const key = expr || "";
+  const cached = receiverTraitCache.get(key);
+  if (cached) return cached;
+  const out = new Set<ReceiverTrait>();
+  const src = key
+    .replace(/;\s*(?=\)|&&|\|\||;|$)/g, "")
+    .replace(/(^|[^&])&(?!&)/g, "$1&&");
+  for (const { names, traits, values } of TRAIT_PAIRS) {
+    if (!names.test(src)) continue;
+    const others: string[] = [];
+    const holds = (known: Record<string, number>, mask: number) => evaluate(
+      src.replace(CALL_RE, (text, name: string, args: string) => {
+        if (name === "GetGender" && "gender" in known) return String(known.gender);
+        if (name === "IsGender" && "gender" in known) return known.gender === Number(args) ? "1" : "0";
+        if (name in known) return String(known[name]);
+        const id = text.replace(/\s+/g, "");
+        let at = others.indexOf(id);
+        if (at < 0) at = others.push(id) - 1;
+        return (mask >> at) & 1 ? "1" : "0";
+      }),
+      { skillActive: false, skillId: null, classChange: 0 },
+    ) === true;
+    holds(values[0], 0); // fills `others`
+    for (let mask = 0; mask < 1 << others.length; mask++) {
+      const a = holds(values[0], mask);
+      const b = holds(values[1], mask);
+      if (a !== b) out.add(a ? traits[0] : traits[1]);
+      if (out.has(traits[0]) && out.has(traits[1])) break;
+    }
+  }
+  receiverTraitCache.set(key, out);
+  return out;
+}
+
 export const both = (a: Tri, b: Tri): Tri => (a === false || b === false ? false : a === null || b === null ? null : true);
 export const isAlways = (x?: string | null) => !x || !x.trim() || /^1;?$/.test(x.trim());
