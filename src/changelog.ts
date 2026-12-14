@@ -26,6 +26,16 @@ export const KIND_LABEL: Record<ChangeKind, Text> = {
 
 export const RELEASES: Release[] = [
   {
+    date: "2026-12-14",
+    title: { en: "Units: acquisition", ja: "ユニット: 入手方法" },
+    entries: [
+      { kind: "feature", text: {
+        en: "Units: Platinum and Black units can be filtered by acquisition (gacha / paid or event), and their unit pages show it in the summary box.",
+        ja: "ユニット: プラチナ・ブラックを入手方法（召喚・有償／イベント）で絞り込めるようになり、ユニットページの概要欄にも表示されます。",
+      } },
+    ],
+  },
+  {
     date: "2026-12-12",
     title: { en: "Buffs: receiver gender and placement", ja: "バフ: 対象の性別と配置" },
     entries: [

@@ -639,6 +639,7 @@ export interface Unit {
   magic_resistance?: number;
   sell_price?: number;
   trade_point?: number;
+  acquisition?: "gacha_paid" | "event"; // Platinum / Black only
   build_exp?: number;
   race?: string | null;
   race_id?: number | null;

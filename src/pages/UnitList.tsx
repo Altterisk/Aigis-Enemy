@@ -12,7 +12,7 @@ import { compileQuery } from "@altterisk/game-hub";
 import { BUFF_FIELDS, TEXT_FIELDS, unitQuerySpec } from "../unitQuery";
 import { QueryHelp } from "../queryHelp";
 import { altName, gameName, rarityName, useHubLabels, useL, useLang } from "../i18n";
-import { baseRarity, genderOpts, annivLabels, hasTrait, inAnniversary, inSummon, positionOpts, summonOpts, traitOpts, unitFilterOptions, useBondQuestIds } from "../unitFilters";
+import { acquisitionOpts, baseRarity, genderOpts, annivLabels, hasTrait, inAnniversary, inSummon, positionOpts, summonOpts, traitOpts, unitFilterOptions, useBondQuestIds } from "../unitFilters";
 
 const PAGE = 60;
 
@@ -83,6 +83,7 @@ export default function UnitList() {
   const attrF = csv("attr");
   const seasonF = csv("season");
   const yearF = csv("year");
+  const acqF = csv("acq");
   const summonF = csv("summon");
   const annivF = csv("anniv");
   const traitF = csv("trait");
@@ -204,6 +205,7 @@ export default function UnitList() {
       if (attrF.length && !(u.identity_tags || []).some((t) => attrF.includes(t))) return false;
       if (seasonF.length && !(u.genus && seasonF.includes(u.genus))) return false;
       if (yearF.length && !(u.release_year && yearF.includes(String(u.release_year)))) return false;
+      if (acqF.length && !acqF.includes(u.acquisition || "")) return false;
       if (summonF.length && !inSummon(u, summonF)) return false;
       if (annivF.length && !inAnniversary(u, annivF)) return false;
       if (traitF.length && !traitF.every((t) => hasTrait(u, t, bondQuest))) return false;
@@ -216,7 +218,7 @@ export default function UnitList() {
       (b.implementation_date || "").localeCompare(a.implementation_date || "") || b.id - a.id);
   }, [
     units, query, sInf, aInf, cls, showNpc, classFilter, tagFilter, stageId, rule,
-    rarityF, positionF, genderF, factionF, raceF, attrF, seasonF, yearF, summonF, annivF, traitF, bondQuest,
+    rarityF, positionF, genderF, factionF, raceF, attrF, seasonF, yearF, acqF, summonF, annivF, traitF, bondQuest,
   ]);
 
   // the whole filtered order (every page), for previous / next on the unit pages
@@ -228,9 +230,9 @@ export default function UnitList() {
 
   // filters behind "More filters"; that section opens by itself while one of them is set
   const moreActive = genderF.length + factionF.length + raceF.length + attrF.length + seasonF.length + yearF.length
-    + summonF.length + annivF.length + traitF.length + (sInf ? 1 : 0) + (aInf ? 1 : 0);
+    + acqF.length + summonF.length + annivF.length + traitF.length + (sInf ? 1 : 0) + (aInf ? 1 : 0);
   const activeCount = rarityF.length + positionF.length + genderF.length + factionF.length
-    + raceF.length + attrF.length + seasonF.length + yearF.length + summonF.length + annivF.length + traitF.length
+    + raceF.length + attrF.length + seasonF.length + yearF.length + acqF.length + summonF.length + annivF.length + traitF.length
     + (cls ? 1 : 0) + (sInf ? 1 : 0) + (aInf ? 1 : 0);
   const activeParams = [...new Set(params.keys())].filter((k) => k !== "page" && params.get(k)).length;
   const resetAll = () => setParams(new URLSearchParams(), { replace: true });
@@ -262,7 +264,7 @@ export default function UnitList() {
       <FilterPanel open={showFilters} onToggle={() => setShowFilters(!showFilters)} activeCount={activeCount} phoneOnly={false} labels={hub.filters} more={{
         summary: [
           L("Skill influence", "スキル効果"), L("Ability influence", "アビリティ効果"), L("Gender", "性別"), L("Affiliation", "所属"),
-          L("Race", "種族"), L("Attribute", "属性"), L("Season", "季節"), L("Release Year", "実装年"), L("Summon pool", "召喚"),
+          L("Race", "種族"), L("Attribute", "属性"), L("Season", "季節"), L("Release Year", "実装年"), L("Acquisition", "入手方法"), L("Summon pool", "召喚"),
           L("Anniversary selection ticket", "周年記念選択チケット"), L("Traits", "特徴"),
         ].join(", "),
         active: moreActive,
@@ -290,6 +292,7 @@ export default function UnitList() {
             <CheckboxGroup title={L("Attribute", "属性")} options={attrOpts} selected={attrF} onToggle={(v) => toggleCsv("attr", attrF, v)} />
             <CheckboxGroup title={L("Season", "季節")} options={seasonOpts} selected={seasonF} onToggle={(v) => toggleCsv("season", seasonF, v)} />
             <CheckboxGroup title={L("Release Year", "実装年")} options={yearOpts} selected={yearF} onToggle={(v) => toggleCsv("year", yearF, v)} />
+            <CheckboxGroup title={L("Acquisition", "入手方法")} options={acquisitionOpts(L)} selected={acqF} onToggle={(v) => toggleCsv("acq", acqF, v)} />
             <CheckboxGroup title={L("Summon pool", "召喚")} options={summonOpts(L)} selected={summonF} onToggle={(v) => toggleCsv("summon", summonF, v)} />
             <CheckboxGroup title={L("Anniversary selection ticket", "周年記念選択チケット")} options={annivLabels(annivOpts, L)} selected={annivF} onToggle={(v) => toggleCsv("anniv", annivF, v)} />
             <CheckboxGroup title={L("Traits", "特徴")} options={traitOpts(L)} selected={traitF} onToggle={(v) => toggleCsv("trait", traitF, v)} />
@@ -311,7 +314,7 @@ export default function UnitList() {
             className="filter-clear-btn"
             onClick={() => {
               const next = new URLSearchParams(params);
-              ["cls", "sInf", "aInf", "rarity", "position", "gender", "faction", "race", "attr", "season", "year", "summon", "anniv", "trait", "page"]
+              ["cls", "sInf", "aInf", "rarity", "position", "gender", "faction", "race", "attr", "season", "year", "acq", "summon", "anniv", "trait", "page"]
                 .forEach((k) => next.delete(k));
               setParams(next, { replace: true });
             }}

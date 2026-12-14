@@ -26,6 +26,12 @@ export const genderOpts = (L: Pick) => [
   { value: "Male", label: L("Male", "男性") },
 ];
 
+// Acquisition (export_units.py `acquisition`): set on Platinum and Black cards only.
+export const acquisitionOpts = (L: Pick) => [
+  { value: "gacha_paid", label: L("Gacha / Paid", "召喚・有償") },
+  { value: "event", label: L("Event", "イベント") },
+];
+
 // Summon pool (export_units.py `summon`): standard / empire / hero = in the
 // newest ticket pool of that banner; seasonal, collab; paid = a premium card
 // in no summon pool, or one sold as a single-card ticket.
@@ -133,7 +139,7 @@ export function unitFilterOptions(units: UnitIndexEntry[] | null | undefined, lo
   };
 }
 
-const KEYS = ["rarity", "position", "gender", "faction", "race", "attr", "season", "year", "summon", "anniv", "trait"] as const;
+const KEYS = ["rarity", "position", "gender", "faction", "race", "attr", "season", "year", "acq", "summon", "anniv", "trait"] as const;
 type Key = (typeof KEYS)[number];
 
 // The unit list's filters applied to some other page's units, stored in the URL as
@@ -180,6 +186,7 @@ export function useUnitFilters(
     if (sel.attr.length && !(u.identity_tags || []).some((t) => sel.attr.includes(t))) return false;
     if (sel.season.length && !(u.genus && sel.season.includes(u.genus))) return false;
     if (sel.year.length && !(u.release_year && sel.year.includes(String(u.release_year)))) return false;
+    if (sel.acq.length && !sel.acq.includes(u.acquisition || "")) return false;
     if (sel.summon.length && !inSummon(u, sel.summon)) return false;
     if (sel.anniv.length && !inAnniversary(u, sel.anniv)) return false;
     if (sel.trait.length && !sel.trait.every((t) => hasTrait(u, t, bondQuest))) return false;
@@ -203,6 +210,7 @@ export function useUnitFilters(
       <CheckboxGroup title={L("Attribute", "属性")} options={opts.attrOpts} selected={sel.attr} onToggle={(v) => toggle("attr", v)} />
       <CheckboxGroup title={L("Season", "季節")} options={opts.seasonOpts} selected={sel.season} onToggle={(v) => toggle("season", v)} />
       <CheckboxGroup title={L("Release Year", "実装年")} options={opts.yearOpts} selected={sel.year} onToggle={(v) => toggle("year", v)} />
+      <CheckboxGroup title={L("Acquisition", "入手方法")} options={acquisitionOpts(L)} selected={sel.acq} onToggle={(v) => toggle("acq", v)} />
       <CheckboxGroup title={L("Summon pool", "召喚")} options={summonOpts(L)} selected={sel.summon} onToggle={(v) => toggle("summon", v)} />
       <CheckboxGroup title={L("Anniversary selection ticket", "周年記念選択チケット")} options={annivLabels(opts.annivOpts, L)} selected={sel.anniv} onToggle={(v) => toggle("anniv", v)} />
       <CheckboxGroup title={L("Traits", "特徴")} options={traitOpts(L)} selected={sel.trait} onToggle={(v) => toggle("trait", v)} />

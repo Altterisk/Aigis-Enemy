@@ -9,6 +9,7 @@ import { UnitImage, UnitIconLink, missileText, fillLabel, HumanText, fmtFrames, 
 import { humanize, recipientPhrase } from "../humanize";
 import { Breadcrumbs, InfoBox, Lightbox, MetaChip, MetaChips, PageHeader, Panel, StatRows, TabPanel, UnitNeighbors, UrlTabs, tabParam } from "@altterisk/game-hub";
 import { UNIT_LIST_KEY } from "./UnitList";
+import { acquisitionOpts } from "../unitFilters";
 import type { RenderLink } from "@altterisk/game-hub";
 import { searchParamsAdapter } from "@altterisk/game-hub/filters";
 import { influenceSelectionRule } from "../influenceLabels";
@@ -2495,6 +2496,11 @@ export default function UnitDetail() {
   const maxCc = Math.max(0, ...unit.classes.map((c) => c.cc));
   const artTiers = unit.art_tiers ?? [0, ...[1, 2, 3].filter((t) => t + 1 <= maxCc)];
 
+  // Prince and NPC cards carry the field too, but are not acquired that way
+  const acquisition = unit.prince || unit.npc
+    ? undefined
+    : acquisitionOpts(L).find((o) => o.value === unit.acquisition);
+
   const allTokens = unit.classes.flatMap((c) => c.tokens);
   const displayName = gameName(unit.name_en, unit.name) || L("(unnamed)", "(名前なし)");
 
@@ -2662,6 +2668,10 @@ export default function UnitDetail() {
           ...((unit.implementation_date || unit.release_year) ? [{
             label: L("Released", "実装日"),
             value: unit.implementation_date || unit.release_year,
+          }] : []),
+          ...(acquisition ? [{
+            label: L("Acquisition", "入手方法"),
+            value: <Link to={`/units?acq=${acquisition.value}`}>{acquisition.label}</Link>,
           }] : []),
           ...(unit.artist ? [{
             label: L("Artist", "イラスト"),

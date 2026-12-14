@@ -176,6 +176,24 @@ test("trait filters: hero, support, crossover, third scene and trading post", as
   await expect(page.locator(".hub-unit-grid .hub-unit-tile")).toHaveCount(0);
 });
 
+test("acquisition: list filter and unit page summary", async ({ page }) => {
+  const tiles = page.locator(".hub-unit-grid .hub-unit-tile");
+  await page.goto("/units?acq=gacha_paid&q=2724");
+  await expect(tiles).toHaveCount(1);
+  await page.goto("/units?acq=event&q=2724");
+  await expect(tiles).toHaveCount(0);
+  await page.goto("/units?acq=event&q=2958");
+  await expect(tiles).toHaveCount(1);
+  await page.goto("/units/2724");
+  await expect(page.locator(".unit-infobox").getByRole("link", { name: "Gacha / Paid" })).toHaveAttribute("href", "/units?acq=gacha_paid");
+  await page.goto("/units/2958");
+  await page.locator(".unit-infobox").getByRole("link", { name: "Event", exact: true }).click();
+  await expect(page).toHaveURL(/\/units\?acq=event$/);
+  const toggle = page.locator(".hub-filter-panel__toggle");
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await expect(page.getByText("Acquisition", { exact: true })).toBeVisible();
+});
+
 test("summon pool filter: standard, empire, hero, collab and paid", async ({ page }) => {
   const tiles = page.locator(".hub-unit-grid .hub-unit-tile");
   await page.goto("/units?summon=standard&q=2932");
