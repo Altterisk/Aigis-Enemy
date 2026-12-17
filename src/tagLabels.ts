@@ -48,6 +48,7 @@ export const RACE_LABELS: Record<string, string> = {
   "サキュバス": "Succubus",
   "天眼ノ国": "Divine Eye Country",
   "竜ノ国": "Dragon Country",
+  "花鼠ノ国": "Flower Mouse Country",
   "ルドラサウム": "Rudrathaum",
 };
 
