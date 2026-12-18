@@ -39,8 +39,9 @@ test("home lists every running rate-up with its units", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Current rate-up" })).toBeVisible();
   await expect(page.locator(".home-summon")).toHaveCount(live.length);
   await expect(page.locator(".home-summon img.home-summon-banner")).toHaveCount(withArt.length);
-  for (const id of live.flatMap((s) => s.units)) {
-    await expect(page.locator(`.home-summon a[href="/units/${id}"]`)).toBeVisible();
+  // a unit can be on more than one running banner
+  for (const id of new Set(live.flatMap((s) => s.units))) {
+    await expect(page.locator(`.home-summon a[href="/units/${id}"]`).first()).toBeVisible();
   }
 });
 
