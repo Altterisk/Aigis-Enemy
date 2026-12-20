@@ -26,6 +26,16 @@ export const KIND_LABEL: Record<ChangeKind, Text> = {
 
 export const RELEASES: Release[] = [
   {
+    date: "2026-12-20",
+    title: { en: "Skins", ja: "スキン" },
+    entries: [
+      { kind: "feature", text: {
+        en: "Skins: a new Skins page lists every unit skin with its art, artist, skin-shop dates and the units that can wear it; unit pages with skins get a Skins tab.",
+        ja: "スキン: 全スキンのイラスト・イラストレーター・スキンショップの販売期間・対象ユニットをまとめたスキンページを追加。スキンのあるユニットのページにスキンタブを追加しました。",
+      } },
+    ],
+  },
+  {
     date: "2026-12-17",
     entries: [
       { kind: "unit", units: [2967] },

@@ -4,7 +4,8 @@ import type { PossessionBuffs, PrinceData, UnitIndexEntry, WarGodBlessings } fro
 import { both, evaluate, targetFacts } from "../condEval";
 import type { ReactNode } from "react";
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
-import { tagName, useUnitDetail, useUnitInfluenceLabels, useLocalisation, useTexts, usePrinceTitles, useWarGodBlessings, usePossessionBuffs, useUnits, useMissiles, useAbilityConfigs, useUnitSpeech, unitImageUrl, unitAnimUrl, affectionStat, useExprNames } from "../data";
+import { tagName, useUnitDetail, useUnitInfluenceLabels, useLocalisation, useTexts, usePrinceTitles, useWarGodBlessings, usePossessionBuffs, useUnits, useMissiles, useAbilityConfigs, useUnitSpeech, unitImageUrl, unitAnimUrl, affectionStat, useExprNames, skinArtUrl } from "../data";
+import { SkinCard, skinName } from "../skins";
 import { UnitImage, UnitIconLink, missileText, fillLabel, HumanText, fmtFrames, ColorCodedText, routerLink, plainConditionText } from "../components";
 import { humanize, recipientPhrase } from "../humanize";
 import { Breadcrumbs, InfoBox, Lightbox, MetaChip, MetaChips, PageHeader, Panel, StatRows, TabPanel, UnitNeighbors, UrlTabs, tabParam } from "@altterisk/game-hub";
@@ -2552,8 +2553,14 @@ export default function UnitDetail() {
       if (extra.length) gallerySections.push({ title: L("Set {n}", "セット {n}", { n: s + 1 }), items: extra });
     }
   }
-  const galleryItems = gallerySections.flatMap((s) =>
-    s.items.map((it) => ({ srcs: [it.src], label: `${it.label} — ${s.title}` })));
+  const skins = unit.skins ?? [];
+  const galleryItems = [
+    ...gallerySections.flatMap((s) =>
+      s.items.map((it) => ({ srcs: [it.src], label: `${it.label} — ${s.title}` }))),
+    // the Skins tab opens these, after the gallery's own items
+    ...skins.map((s) => ({ srcs: [skinArtUrl(s.id)], label: `${L("Skin", "スキン")} — ${skinName(s, L)}` })),
+  ];
+  const skinGalleryStart = galleryItems.length - skins.length;
 
   const textMaps: TextMaps = {
     skill: texts.skill_texts,
@@ -2584,6 +2591,7 @@ export default function UnitDetail() {
     { id: "abilities", label: L("Abilities", "アビリティ") },
     { id: "tokens", label: L("Tokens", "トークン"), count: allTokens.length, hidden: allTokens.length === 0 },
     { id: "gallery", label: L("Gallery", "ギャラリー") },
+    { id: "skins", label: L("Skins", "スキン"), count: skins.length, hidden: skins.length === 0 },
     { id: "possession", label: L("Possession buffs", "所持効果"), count: possessionSources, hidden: possessionSources === 0 },
     { id: "blessing", label: L("War God Blessing", "戦神の加護"), count: blessingItems, hidden: blessingItems === 0 },
     { id: "quotes", label: L("Quotes", "台詞"), hidden: !speech },
@@ -2825,6 +2833,19 @@ export default function UnitDetail() {
         })}
       </Panel>
       </TabPanel>
+      )}
+
+      {activeTab === "skins" && skins.length > 0 && (
+        <TabPanel tab="skins" idBase="unit">
+        <Panel title={L("Skins", "スキン")}>
+          <div className="aigis-skin-grid">
+            {skins.map((s, i) => (
+              <SkinCard key={s.id} skin={s} onOpenArt={() => setGalleryAt(skinGalleryStart + i)} />
+            ))}
+          </div>
+          <p className="muted small"><Link to="/skins">{L("All skins →", "スキン一覧 →")}</Link></p>
+        </Panel>
+        </TabPanel>
       )}
 
       {activeTab === "possession" && possession && (

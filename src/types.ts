@@ -623,6 +623,23 @@ export interface UnitSpecial {
   command?: string | null;
 }
 
+// A skin (SkinPackage.atb): `id` is the skin number (art + icon file name).
+export interface Skin {
+  id: number;
+  name?: string | null;
+  face?: number;
+  artist?: string | null;
+  artist_r18?: string | null;
+  item?: string;     // unlock item (get_skin_NNNNN)
+  free?: boolean;    // FreeCondition 1: no unlock item
+  shop?: { price: number; open: string; close: string }[]; // 神聖結晶 price
+}
+
+// data/skins.json: every skin once, with the cards that list it.
+export interface SkinWithCards extends Skin {
+  cards: number[];
+}
+
 // full unit (per-unit file).
 export interface Unit {
   id: number;
@@ -654,6 +671,7 @@ export interface Unit {
   release_year?: number | null;
   implementation_date?: string | null; // YYYY-MM-DD
   artist?: string | null;
+  skins?: Skin[];
   affection_bonuses?: AffectionBonus[];
   classes: UnitClass[];
   skills: {
@@ -778,6 +796,7 @@ export interface UnitIndexEntry {
   support?: boolean;
   crossover?: string;
   trade?: { item: string | null; item_id: string; shop: string; price: number }[];
+  skins?: Skin[];
   acquisition?: "gacha_paid" | "event";
   anniversary?: string[];  // anniversary selection tickets listing the card ("13", "12.5", ...)
   summon?: ("standard" | "empire" | "hero" | "seasonal" | "collab" | "paid")[];

@@ -29,7 +29,7 @@ export const NOT_FOUND_META: PageMeta = { title: "Page not found", description: 
 export const LIST_TITLE_JA: Record<string, string> = {
   "/units": "ユニット", "/prince": "王子", "/collection": "所持", "/enemies": "敵", "/stages": "ステージ",
   "/story": "ストーリー", "/buffs": "バフ", "/costgen": "コスト回復", "/dps": "DPS", "/team": "編成",
-  "/weather": "天候", "/artists": "絵師", "/changelog": "更新情報",
+  "/weather": "天候", "/artists": "絵師", "/changelog": "更新情報", "/skins": "スキン",
 };
 
 /** Index pages, keyed by path. */
@@ -81,6 +81,10 @@ export const LIST_META: Record<string, PageMeta> = {
   "/changelog": {
     title: "What's new",
     description: "New features and new units on the Millennium War Aigis site, newest first.",
+  },
+  "/skins": {
+    title: "Skins",
+    description: "Every Millennium War Aigis unit skin: the art, the artist, how it is unlocked and the units that can wear it.",
   },
   "/artists": {
     title: "Artists",

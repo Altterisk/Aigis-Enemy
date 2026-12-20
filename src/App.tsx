@@ -56,6 +56,7 @@ export default function App() {
   const nav: [string, string, NavIconName, number][] = [
     ["/units", L("Units", "ユニット"), "units", 0],
     ["/prince", L("Prince", "王子"), "prince", 0],
+    ["/skins", L("Skins", "スキン"), "cards", 0],
     ["/collection", L("Collection", "所持"), "collection", 1],
     ["/enemies", L("Enemies", "敵"), "enemies", 0],
     ["/stages", L("Stages", "ステージ"), "stages", 0],

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type {
   DropItem,
+  SkinWithCards,
   AffectionBonus,
   GlobalEnemy,
   Stage,
@@ -388,6 +389,31 @@ export function storyCharaUrl(ref: string): string | null {
 
 export function storyBgUrl(src: string): string {
   return assetUrl(`story-bg/${src}.webp`);
+}
+
+// Skin art and icons: the aigis-assets repo in production, ../unit_images
+// (served at /unit-img/*) in dev.
+function skinAssetUrl(rel: string): string {
+  if (ASSETS_CDN && !import.meta.env.DEV) return `${ASSETS_CDN}/${rel}`;
+  return `${import.meta.env.BASE_URL}unit-img/${rel}`;
+}
+
+export function skinArtUrl(id: number): string {
+  return skinAssetUrl(`skin-art/${id}.webp`);
+}
+
+export function skinIconUrl(id: number): string {
+  return skinAssetUrl(`skin-icon/${id}.png`);
+}
+
+export function useSkins(): SkinWithCards[] | null {
+  const [skins, set] = useState<SkinWithCards[] | null>(null);
+  useEffect(() => {
+    loadJSON<{ skins: SkinWithCards[] }>("skins")
+      .then((d) => set(Array.isArray(d?.skins) ? d.skins : []))
+      .catch(() => set([]));
+  }, []);
+  return skins;
 }
 
 export function useStoryIndex(): StoryIndex | null {

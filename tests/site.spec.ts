@@ -70,7 +70,7 @@ test("unit list puts the newest release first, not the highest id", async ({ pag
 test("header navigation reaches every page", async ({ page }) => {
   await page.goto("/");
   const nav = [
-    ["Units", "/units"], ["Prince", "/prince"], ["Collection", "/collection"], ["Enemies", "/enemies"], ["Stages", "/stages"],
+    ["Units", "/units"], ["Prince", "/prince"], ["Skins", "/skins"], ["Collection", "/collection"], ["Enemies", "/enemies"], ["Stages", "/stages"],
     ["Story", "/story"], ["Buffs", "/buffs"], ["Cost Gen", "/costgen"], ["DPS", "/dps"], ["Weather", "/weather"],
   ] as const;
   for (const [name, path] of nav) {

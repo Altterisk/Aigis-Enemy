@@ -63,9 +63,9 @@ async function expectFitsEveryTab(page: Page, path: string) {
 
 const LISTS = [
   "/", "/units", "/prince", "/collection", "/enemies", "/stages", "/stages?cat=all", "/story", "/buffs",
-  "/costgen", "/weather", "/dps", "/team", "/changelog", "/artists", "/tags/%E7%A5%9E", "/no-such-page",
+  "/costgen", "/weather", "/dps", "/team", "/changelog", "/artists", "/skins", "/tags/%E7%A5%9E", "/no-such-page",
 ];
-const DETAILS = ["/units/2901", "/units/1826", "/units/1", "/units/1603", "/stages/7770", "/stages/9999", "/enemies/11250"];
+const DETAILS = ["/units/2901", "/units/1826", "/units/1", "/units/1603", "/units/29", "/stages/7770", "/stages/9999", "/enemies/11250"];
 
 for (const width of WIDTHS) {
   test.describe(`${width}px`, () => {

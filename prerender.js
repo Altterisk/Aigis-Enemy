@@ -38,7 +38,7 @@ function page(p, lang, meta, body = "") {
   };
 }
 
-const OTHER_LISTS = ["/prince", "/stages", "/story", "/enemies", "/collection", "/buffs", "/costgen", "/dps", "/team", "/weather", "/artists", "/changelog"];
+const OTHER_LISTS = ["/prince", "/skins", "/stages", "/story", "/enemies", "/collection", "/buffs", "/costgen", "/dps", "/team", "/weather", "/artists", "/changelog"];
 
 function pages({ publicDir }) {
   const read = (name) => JSON.parse(fs.readFileSync(path.join(publicDir, "data", `${name}.json`), "utf8"));
