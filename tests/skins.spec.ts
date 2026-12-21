@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
 
+// Skin art and icons are not in the repo (the site loads them from the assets repo), so serve a 1x1 image instead.
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+test.beforeEach(async ({ page }) => {
+  await page.route(/\/skin-(art|icon)\//, (r) => r.fulfill({ contentType: "image/png", body: PIXEL }));
+});
+
 test("skins page lists every skin with its units and opens the art", async ({ page }) => {
   await page.goto("/skins");
   await expect(page.locator("h1")).toHaveText("Skins");
