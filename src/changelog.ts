@@ -28,7 +28,7 @@ export const RELEASES: Release[] = [
   {
     date: "2026-12-24",
     entries: [
-      { kind: "unit", units: [2973, 2974] },
+      { kind: "unit", units: [2972, 2973, 2974] },
     ],
   },
   {
