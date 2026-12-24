@@ -1403,11 +1403,17 @@ function resolveToken(
   // variants of a shared template (e.g. Bernard #10's GetClassID()==880 DEF
   // row 240..300 vs everyone's 130..170).
   const spec = TOKEN_INFLUENCES[name];
+  // A text with a <POW_R> token prints the skill's Power there, so a stat
+  // token beside it never reads Power or a row filled from Power (e.g.
+  // "攻撃力<POW_R>倍 … 強化対象の攻撃力<ATK>倍": <ATK> is the allies' row).
+  const powerTaken = name !== "POW_R" && spec?.fallback != null
+    && /[<[]POW_R[>\]]/.test(s.text || "");
   if (spec) {
     // A self row tagged "[X]" belongs to the "[X]" token; an "<X>" token
     // names the other row (allies/tokens) unless that is the only candidate.
     const typed = (s.influences || [])
-      .filter((r) => r.influence_type != null && spec.types.includes(r.influence_type));
+      .filter((r) => r.influence_type != null && spec.types.includes(r.influence_type))
+      .filter((r) => !(powerTaken && r.power_filled));
     const unclaimed = token.startsWith("<")
       ? typed.filter((r) => !(r.tag === `[${name}]` && r.target === "self"))
       : typed;
@@ -1436,19 +1442,32 @@ function resolveToken(
     }
     // A neutral Power (100) would render a meaningless "1x": prefer the
     // fallback types, then a gated row (tooltip shows the gate).
-    const neutralPower = s.power == null
+    const neutralPower = powerTaken || s.power == null
       || (s.power === 100 && (s.power_max == null || s.power_max === 100));
     if (neutralPower && spec.fallback) {
       const fb = (s.influences || []).filter(
         (r) => r.influence_type != null && (spec.fallback || []).includes(r.influence_type));
       const fbRow = fb.find((r) => r[spec.field] != null && !r.activate_if);
       if (fbRow) return rowValue(fbRow, spec.field, "");
+      // Only gated variants (e.g. per class-change tier): the token spans
+      // their values, every gate in the tooltip.
+      const fbGated = fb.filter((r) => r[spec.field] != null);
+      if (!rows.length && fbGated.length > 1) {
+        const values = fbGated.flatMap((r) => [r.mul3 as number, (r.mul3_cap ?? r.mul3) as number]);
+        return {
+          min: Math.min(...values),
+          max: Math.max(...values),
+          source: `influence ${fbGated[0].influence_type} mul3 (gated: ${fbGated
+            .map((r) => `${plainConditionText(humanize(r.activate_if) || r.activate_if || "")} → ${r.mul3}`)
+            .join("; ")})`,
+        };
+      }
       const gated = gatedValue(rows) || gatedValue(fb);
       if (gated) return gated;
     }
   }
   // 3) last resort: the raw Power field (no longer displayed anywhere else).
-  if (s.power == null) return null;
+  if (s.power == null || powerTaken) return null;
   return { min: s.power, max: s.power_max, source: "Power" };
 }
 
