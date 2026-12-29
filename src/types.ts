@@ -850,7 +850,7 @@ export interface UnitIndexEntry {
 // 100/0 = no change. Labels for target/effect/specialty live in the page.
 export interface WeatherRow {
   target: number; // 1 = enemy side, 2 = ally side
-  effect: number; // 1/5 speed, 2 range, 3 UP-recovery interval, 4 ATK
+  effect: number; // 1/5 speed, 2 range, 3 UP recovery, 4 ATK
   param: number;
   add: number;
 }

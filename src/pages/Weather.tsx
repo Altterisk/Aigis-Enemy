@@ -25,8 +25,8 @@ const EFFECTS: Record<number, { en: EffectMeta; ja: EffectMeta }> = {
     ja: { label: "射程", note: "影響を受ける側の攻撃射程。" },
   },
   3: {
-    en: { label: "UP recovery interval", note: "Time between UP ticks. A lower number means UP comes in faster." },
-    ja: { label: "コスト回復間隔", note: "コストが回復する間隔。小さいほど早く回復する。" },
+    en: { label: "UP recovery", note: "How much UP comes in over time. Lower is slower." },
+    ja: { label: "コスト回復量", note: "時間で回復するコストの量。小さいほど回復が遅い。" },
   },
   4: {
     en: { label: "ATK", note: "Attack power of the affected side." },
@@ -136,7 +136,7 @@ export default function Weather() {
       <h2>{L("Weather", "天候")}</h2>
       <p className="muted">
         {L("Weather (天候) covers the whole battlefield and hits both sides at once — the enemies as well as your own units. Every banner below reads 悪天候, bad weather, except", "天候は戦場全体を覆い、敵と味方の両方に影響します。下のバナーはすべて「悪天候」ですが、")}{" "}
-        <b>IceLightning</b>{L(": the only one the game calls plain 天候, and the only one that leaves your units alone.", " だけは「天候」と表示され、味方には影響しません。")}
+        <b>IceLightning</b>{L(", ", "・")}<b>WelcomeRain</b>{L(" and ", "・")}<b>RagingStorm</b>{L(": the game calls these plain 天候. They come from a unit's skill and put no penalty on your units.", " は「天候」と表示されます。ユニットのスキルで発生し、味方に不利な効果はありません。")}
       </p>
 
       <div className="toolbar">

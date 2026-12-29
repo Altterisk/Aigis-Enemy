@@ -60,6 +60,13 @@ test("the weather a skill generates links back to its unit", async ({ page }) =>
   await expect(page).toHaveURL(/\/units\/2868$/);
 });
 
+test("DarkBLIZZARD slows UP recovery and shows its help page", async ({ page }) => {
+  await page.goto("/weather");
+  const row = page.locator(".wx-table tbody tr", { hasText: "DarkBLIZZARD" });
+  await expect(row.locator("td").nth(4)).toContainText("UP recovery 80%");
+  await expect(row.locator(".wx-help")).toContainText("悪天候：黒い吹雪");
+});
+
 test("weathers show the game's help text, including help matched by icon and effects", async ({ page }) => {
   await page.goto("/weather");
   const blizzard = page.locator(".wx-table tr", { hasText: "BLIZZARD" }).first();
