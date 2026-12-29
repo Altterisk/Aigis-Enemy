@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   EntityPreview, LanguageSuggest, SegmentedButtons, SettingRow, SiteShell, homeLink, routerLinks, withLinkBase, type NavIconName,
 } from "@altterisk/game-hub";
@@ -87,7 +87,6 @@ export default function App() {
       game="aigis"
       logo={<img src="/logo.png" alt="" />}
       renderHomeLink={homeLink(Link, "to")}
-      nav={<>{nav.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}</>}
       menu={menu}
       sidebar={{ labels: { nav: L("Sections", "セクション"), collapse: L("Collapse sidebar", "サイドバーを閉じる"), expand: L("Expand sidebar", "サイドバーを開く") } }}
       search={{

@@ -38,6 +38,8 @@ test("home lists every running rate-up with its units", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Current rate-up" })).toBeVisible();
   await expect(page.locator(".home-summon")).toHaveCount(live.length);
+  // banners load lazily, and a missing one is only dropped once it has tried to load
+  for (const card of await page.locator(".home-summon").all()) await card.scrollIntoViewIfNeeded();
   await expect(page.locator(".home-summon img.home-summon-banner")).toHaveCount(withArt.length);
   // a unit can be on more than one running banner
   for (const id of new Set(live.flatMap((s) => s.units))) {
@@ -74,7 +76,7 @@ test("header navigation reaches every page", async ({ page }) => {
     ["Story", "/story"], ["Buffs", "/buffs"], ["Cost Gen", "/costgen"], ["DPS", "/dps"], ["Weather", "/weather"],
   ] as const;
   for (const [name, path] of nav) {
-    // the sidebar (from 1280px) holds the section links; the home page repeats them as chips and cards
+    // the sidebar holds the section links; the home page repeats them as chips and cards
     const link = page.locator(".hub-sidebar").getByRole("link", { name, exact: true });
     await link.click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
