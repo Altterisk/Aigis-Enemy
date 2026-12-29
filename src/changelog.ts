@@ -26,6 +26,12 @@ export const KIND_LABEL: Record<ChangeKind, Text> = {
 
 export const RELEASES: Release[] = [
   {
+    date: "2026-12-29",
+    entries: [
+      { kind: "unit", units: [2978, 2979, 2980, 2981, 2982, 2983] },
+    ],
+  },
+  {
     date: "2026-12-24",
     entries: [
       { kind: "unit", units: [2972, 2973, 2974] },

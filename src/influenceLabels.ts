@@ -2207,6 +2207,12 @@ export const INFLUENCE_LABELS: UnitInfluenceLabels = {
       "note": "#2939 [400,0,0,1]. Exe 11-19: ability 357 <-> internal key 0x117, read by the DEF calculator 0x576ec0; same linear ramp as 356.",
       "tpl": "up to {p1}%"
     },
+    "350": {
+      "name": "True damage chance gain per kill",
+      "verified": false,
+      "note": "params [4, 100, 1] / [5, 100, 1] = the text's 4% / 5% per enemy defeated by the unit or an ally, max 100%. p3 not decoded. Carrier #2983.",
+      "tpl": "+{p1}% per kill (max {p2}%)"
+    },
     "351": {
       "name": "Nullify threshold gain per kill",
       "verified": true,

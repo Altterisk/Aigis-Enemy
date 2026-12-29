@@ -830,6 +830,7 @@ export const ABILITY_PROSE: Record<number, ProseTpl> = {
   344: "its heals can raise {obj} up to {p1} HP over max HP",
   345: "raises the ATK of overhealed allies by {p1}%",
   346: "raises the DEF of overhealed allies by {p1}%",
+  350: "each enemy defeated by it or an ally raises its chance to deal true damage by {p1}% (up to {p2}%)",
   351: "each enemy defeated by it or an ally raises the damage it nullifies by {p1} (up to {p2})",
   355: "its placement-time bonuses grow with the time spent before placement, for up to {secs:p1}",
   356: "raises {of:ATK} by up to {p1}% according to the time elapsed before placement",
